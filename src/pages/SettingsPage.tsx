@@ -24,6 +24,23 @@ import { useTheme } from '../context/ThemeContext';
 import { useVehicle } from '../context/VehicleContext';
 import { getFirebaseConfig, isFirebaseConfigured } from '../services/firebase';
 import { saveOwnerSettings } from '../services/firestoreRepo';
+import { getLocalGeminiApiKey } from '../services/geminiService';
+import { isGoogleDriveConfigured } from '../services/googleDriveService';
+import { isWebPushConfigured } from '../services/pushService';
+
+function SectionDivider({ code, label }: { code: string; label: string }) {
+  return (
+    <div className="flex items-center gap-3 pt-2">
+      <span className="font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.16em] text-brand shrink-0">
+        {code} //
+      </span>
+      <span className="font-mono-tech text-[10.5px] font-medium uppercase tracking-[0.16em] text-ink-muted shrink-0">
+        {label}
+      </span>
+      <span aria-hidden="true" className="h-px flex-1 bg-line" />
+    </div>
+  );
+}
 
 export function SettingsPage() {
   const { preference, resolvedTheme } = useTheme();
@@ -33,6 +50,13 @@ export function SettingsPage() {
   const firebaseReady = isFirebaseConfigured(firebaseConfig);
   const swSupported =
     typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
+
+  const geminiReady = Boolean(
+    settings.geminiApiKey?.trim() || getLocalGeminiApiKey(),
+  );
+  const driveLinked = Boolean(settings.driveFolderIds?.root);
+  const driveReady = isGoogleDriveConfigured();
+  const pushReady = isWebPushConfigured();
 
   const [copiedUid, setCopiedUid] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -87,6 +111,33 @@ export function SettingsPage() {
     }
   }
 
+  const systemTiles = [
+    {
+      label: 'Firebase',
+      ok: firebaseReady,
+      detail: firebaseReady ? firebaseConfig.projectId || 'Ativo' : 'Pendente',
+    },
+    {
+      label: 'Gemini IA',
+      ok: geminiReady,
+      detail: geminiReady ? 'Chave ativa' : 'Sem chave',
+    },
+    {
+      label: 'Google Drive',
+      ok: driveLinked,
+      detail: driveLinked
+        ? 'Pastas prontas'
+        : driveReady
+          ? 'Pronto p/ conectar'
+          : 'Client ID pendente',
+    },
+    {
+      label: 'Web Push',
+      ok: pushReady,
+      detail: pushReady ? 'VAPID ativo' : 'VAPID pendente',
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <SectionHeader
@@ -95,175 +146,242 @@ export function SettingsPage() {
         subtitle="Gerencie seu veículo, alertas Web Push, chave do Gemini, Google Drive pessoal e conta privada."
       />
 
-      {/* 1. Meu Veículo & Manual */}
-      <VehicleSettingsCard
-        uid={user?.uid}
-        vehicle={activeVehicle}
-        maintenanceItems={maintenanceItems}
-        settings={settings}
-        onUpdated={refresh}
-      />
-
-      {/* 2. Lembretes Antecipados & Web Push */}
-      <PushAlertsCard
-        uid={user?.uid}
-        settings={settings}
-        onSettingsUpdated={refresh}
-      />
-
-      {/* 3. Inteligência Artificial (Gemini em cascata — padrão BioStats) */}
-      <GeminiConfigCard uid={user?.uid} />
-
-      {/* 4. Google Drive Pessoal (GIS drive.file) */}
-      <GoogleDriveCard uid={user?.uid} />
-
-      {/* 5. Aparência */}
-      <Card>
-        <CardHeader
-          title="Aparência"
-          subtitle={`Preferência: ${preference} • Tema ativo: ${resolvedTheme === 'dark' ? 'Escuro (Slate)' : 'Claro (Apple HIG)'}`}
-          icon={
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-brand">
-              <Palette className="h-4 w-4" />
-            </div>
-          }
+      {/* Painel Cockpit Obsidiana de Status do Sistema */}
+      <section
+        aria-label="Status dos subsistemas do Revisa"
+        className="relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[var(--cockpit-bg)] text-slate-100 p-4 sm:p-5 shadow-[0_20px_48px_-22px_rgba(9,11,14,0.55)] revisa-enter"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 revisa-hairline-grid opacity-65"
         />
-        <div className="mt-4 max-w-sm">
-          <ThemeToggle variant="segmented" />
-        </div>
-      </Card>
-
-      {/* 6. Conta Privada (Single-Owner) */}
-      <Card>
-        <CardHeader
-          title="Conta Privada (Single-Owner)"
-          subtitle={user?.email ?? 'Sessão autenticada'}
-          icon={
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-brand">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-          }
-          action={<StatusBadge tone="ok" label="Autenticado" />}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 revisa-cockpit-glow"
         />
 
-        {user ? (
-          <div className="mt-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-subtle px-3.5 py-2.5">
-              <div className="min-w-0">
-                <div className="text-[11px] font-medium text-ink-muted">
-                  UID do proprietário (Firebase Auth)
-                </div>
-                <code className="text-xs font-mono text-ink break-all">
-                  {user.uid}
-                </code>
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => void handleCopyUid()}
-                leftIcon={
-                  copiedUid ? (
-                    <Check className="h-3.5 w-3.5 text-[var(--status-ok-dot)]" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )
-                }
-              >
-                {copiedUid ? 'Copiado' : 'Copiar UID'}
-              </Button>
-            </div>
-
-            {dbTestFeedback ? (
-              <div
-                role="status"
-                className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
-                  dbTestFeedback.ok
-                    ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]'
-                    : 'border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] text-[var(--status-overdue-text)]'
-                }`}
-              >
-                {dbTestFeedback.message}
-              </div>
-            ) : null}
-
-            <div className="flex flex-wrap gap-2.5">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={testingDb || !firebaseReady}
-                onClick={() => void handleTestFirestore()}
-                leftIcon={
-                  testingDb ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Database className="h-3.5 w-3.5" />
-                  )
-                }
-              >
-                {testingDb ? 'Testando Firestore...' : 'Testar Firestore'}
-              </Button>
-
-              <Button
-                variant="danger"
-                size="sm"
-                disabled={signingOut}
-                onClick={() => void handleLogout()}
-                leftIcon={
-                  signingOut ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <LogOut className="h-3.5 w-3.5" />
-                  )
-                }
-              >
-                {signingOut ? 'Saindo...' : 'Sair da conta'}
-              </Button>
-            </div>
+        <div className="relative z-10 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-slate-400">
+              Diagnóstico rápido // Subsistemas
+            </span>
+            <span className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-emerald-400">
+              REVISA v1.0
+            </span>
           </div>
-        ) : null}
-      </Card>
 
-      {/* Diagnóstico da Infraestrutura */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {systemTiles.map((tile) => (
+              <div
+                key={tile.label}
+                className="rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-slate-400">
+                    {tile.label}
+                  </div>
+                  <div className="font-mono-tech text-[11px] font-medium text-white truncate mt-0.5">
+                    {tile.detail}
+                  </div>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full shrink-0 ${
+                    tile.ok
+                      ? 'bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.7)]'
+                      : 'bg-amber-400'
+                  }`}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 01 // Veículo & Alertas */}
+      <div className="space-y-4 revisa-enter-delay-1">
+        <SectionDivider code="01" label="Veículo & Alertas" />
+
+        <VehicleSettingsCard
+          uid={user?.uid}
+          vehicle={activeVehicle}
+          maintenanceItems={maintenanceItems}
+          settings={settings}
+          onUpdated={refresh}
+        />
+
+        <PushAlertsCard
+          uid={user?.uid}
+          settings={settings}
+          onSettingsUpdated={refresh}
+        />
+      </div>
+
+      {/* 02 // Integrações */}
+      <div className="space-y-4 revisa-enter-delay-1">
+        <SectionDivider code="02" label="Integrações" />
+
+        <GeminiConfigCard uid={user?.uid} />
+
+        <GoogleDriveCard uid={user?.uid} />
+      </div>
+
+      {/* 03 // Conta & Sistema */}
+      <div className="space-y-4 revisa-enter-delay-2">
+        <SectionDivider code="03" label="Conta & Sistema" />
+
+        {/* Aparência */}
+        <Card elevated>
           <CardHeader
-            title="Firebase Hosting & Firestore"
-            subtitle={
-              firebaseReady
-                ? `Projeto conectado: ${firebaseConfig.projectId}`
-                : 'Configure .env.local com as credenciais do Firebase'
-            }
+            eyebrow="Interface"
+            title="Aparência"
+            subtitle={`Preferência: ${preference} • Tema ativo: ${resolvedTheme === 'dark' ? 'Escuro (Obsidiana)' : 'Claro (Porcelana)'}`}
             icon={
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--status-upcoming-bg)] text-[var(--status-upcoming-text)]">
-                <Flame className="h-4 w-4" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface-subtle text-brand">
+                <Palette className="h-4 w-4" />
               </div>
             }
-            action={
-              <StatusBadge
-                tone={firebaseReady ? 'ok' : 'upcoming'}
-                label={firebaseReady ? 'Configurado' : 'Pendente'}
-              />
-            }
           />
+          <div className="mt-4 max-w-sm">
+            <ThemeToggle variant="segmented" />
+          </div>
         </Card>
 
-        <Card>
+        {/* Conta Privada (Single-Owner) */}
+        <Card elevated>
           <CardHeader
-            title="PWA & Service Worker"
-            subtitle="Modo injectManifest com precache offline e listener Web Push"
+            eyebrow="Segurança"
+            title="Conta Privada (Single-Owner)"
+            subtitle={user?.email ?? 'Sessão autenticada'}
             icon={
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]">
-                <Cloud className="h-4 w-4" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface-subtle text-brand">
+                <ShieldCheck className="h-4 w-4" />
               </div>
             }
-            action={
-              <StatusBadge
-                tone={swSupported ? 'ok' : 'info'}
-                label={swSupported ? 'Suportado' : 'Ambiente teste'}
-              />
-            }
+            action={<StatusBadge tone="ok" label="Autenticado" />}
           />
+
+          {user ? (
+            <div className="mt-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-subtle/60 px-3.5 py-2.5">
+                <div className="min-w-0">
+                  <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-ink-muted">
+                    UID do proprietário (Firebase Auth)
+                  </div>
+                  <code className="font-mono-tech text-xs text-ink break-all">
+                    {user.uid}
+                  </code>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleCopyUid()}
+                  leftIcon={
+                    copiedUid ? (
+                      <Check className="h-3.5 w-3.5 text-[var(--status-ok-dot)]" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )
+                  }
+                >
+                  {copiedUid ? 'Copiado' : 'Copiar UID'}
+                </Button>
+              </div>
+
+              {dbTestFeedback ? (
+                <div
+                  role="status"
+                  className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+                    dbTestFeedback.ok
+                      ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]'
+                      : 'border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] text-[var(--status-overdue-text)]'
+                  }`}
+                >
+                  {dbTestFeedback.message}
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap gap-2.5">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={testingDb || !firebaseReady}
+                  onClick={() => void handleTestFirestore()}
+                  leftIcon={
+                    testingDb ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Database className="h-3.5 w-3.5" />
+                    )
+                  }
+                >
+                  {testingDb ? 'Testando Firestore...' : 'Testar Firestore'}
+                </Button>
+
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={signingOut}
+                  onClick={() => void handleLogout()}
+                  leftIcon={
+                    signingOut ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <LogOut className="h-3.5 w-3.5" />
+                    )
+                  }
+                >
+                  {signingOut ? 'Saindo...' : 'Sair da conta'}
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </Card>
+
+        {/* Diagnóstico da Infraestrutura */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Card elevated>
+            <CardHeader
+              eyebrow="Infraestrutura"
+              title="Firebase Hosting & Firestore"
+              subtitle={
+                firebaseReady
+                  ? `Projeto conectado: ${firebaseConfig.projectId}`
+                  : 'Configure .env.local com as credenciais do Firebase'
+              }
+              icon={
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--status-upcoming-border)] bg-[var(--status-upcoming-bg)] text-[var(--status-upcoming-text)]">
+                  <Flame className="h-4 w-4" />
+                </div>
+              }
+              action={
+                <StatusBadge
+                  tone={firebaseReady ? 'ok' : 'upcoming'}
+                  label={firebaseReady ? 'Configurado' : 'Pendente'}
+                />
+              }
+            />
+          </Card>
+
+          <Card elevated>
+            <CardHeader
+              eyebrow="App Instalável"
+              title="PWA & Service Worker"
+              subtitle="Modo injectManifest com precache offline e listener Web Push"
+              icon={
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]">
+                  <Cloud className="h-4 w-4" />
+                </div>
+              }
+              action={
+                <StatusBadge
+                  tone={swSupported ? 'ok' : 'info'}
+                  label={swSupported ? 'Suportado' : 'Ambiente teste'}
+                />
+              }
+            />
+          </Card>
+        </div>
       </div>
     </div>
   );

@@ -132,8 +132,9 @@ export function GoogleDriveCard({ uid }: GoogleDriveCardProps) {
   }
 
   return (
-    <Card>
+    <Card elevated>
       <CardHeader
+        eyebrow="Armazenamento Privado"
         title="Google Drive Pessoal"
         subtitle={
           isLinked
@@ -143,7 +144,7 @@ export function GoogleDriveCard({ uid }: GoogleDriveCardProps) {
             : 'Salve notas fiscais, comprovantes e o PDF do manual direto no seu Drive (escopo drive.file)'
         }
         icon={
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface-subtle text-brand">
             <HardDrive className="h-5 w-5" />
           </div>
         }

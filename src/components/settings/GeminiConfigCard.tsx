@@ -175,8 +175,9 @@ export function GeminiConfigCard({ uid }: GeminiConfigCardProps) {
   }
 
   return (
-    <Card>
+    <Card elevated>
       <CardHeader
+        eyebrow="Motor de IA"
         title="Inteligência Artificial (Gemini)"
         subtitle={
           activeModelLabel
@@ -184,7 +185,7 @@ export function GeminiConfigCard({ uid }: GeminiConfigCardProps) {
             : 'Copiloto mecânico, plano por FIPE e leitura do PDF do manual (cascata automática)'
         }
         icon={
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ai-soft text-ai">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-ai-soft text-ai">
             <Sparkles className="h-5 w-5" />
           </div>
         }

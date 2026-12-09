@@ -117,8 +117,9 @@ export function VehicleSettingsCard({
 
   return (
     <>
-      <Card className="space-y-4">
+      <Card elevated className="space-y-4">
         <CardHeader
+          eyebrow="Garagem Ativa"
           title="Meu Veículo & Manual"
           subtitle={
             vehicle
@@ -126,7 +127,7 @@ export function VehicleSettingsCard({
               : 'Nenhum veículo configurado ainda — execute o onboarding FIPE'
           }
           icon={
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface-subtle text-brand">
               <CarFront className="h-5 w-5" />
             </div>
           }

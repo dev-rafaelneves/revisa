@@ -188,12 +188,13 @@ export function PushAlertsCard({
   }
 
   return (
-    <Card className="space-y-4">
+    <Card elevated className="space-y-4">
       <CardHeader
+        eyebrow="Notificações Diárias"
         title="Lembretes Antecipados & Web Push"
         subtitle="Defina a antecedência do status Próximo e ative alertas push gratuitos no celular/desktop"
         icon={
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--status-upcoming-bg)] text-[var(--status-upcoming-text)]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--status-upcoming-border)] bg-[var(--status-upcoming-bg)] text-[var(--status-upcoming-text)]">
             <BellRing className="h-5 w-5" />
           </div>
         }
