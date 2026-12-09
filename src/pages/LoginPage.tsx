@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
   Eye,
   EyeOff,
   Loader2,
@@ -9,9 +10,11 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { LoginCockpitPanel } from '../components/auth/LoginCockpitPanel';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { Input } from '../components/ui/Input';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { useAuth } from '../context/AuthContext';
 
@@ -66,146 +69,183 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink flex flex-col justify-between px-4 py-6 sm:px-6">
-      {/* Barra superior minimalista com botão de tema */}
-      <div className="w-full max-w-md mx-auto flex items-center justify-end">
-        <ThemeToggle variant="icon" />
-      </div>
+    <div className="min-h-dvh bg-canvas text-ink grid grid-cols-1 lg:grid-cols-[1.16fr_0.84fr]">
+      {/* Painel Esquerdo (Desktop): Cockpit Precision Showcase */}
+      <LoginCockpitPanel />
 
-      {/* Cartão central de acesso privado */}
-      <main className="w-full max-w-md mx-auto my-auto py-6">
-        <div className="flex flex-col items-center text-center mb-6">
-          <BrandLogo size={58} className="shadow-sm" />
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-ink">
-            Entrar no Revisa
-          </h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Seu mecânico de bolso privado para revisões, lembretes e gastos.
-          </p>
-        </div>
+      {/* Painel Direito (Desktop) / Fluxo Principal (Mobile): Cofre de Autenticação */}
+      <div className="relative flex flex-col justify-between overflow-hidden px-5 py-6 sm:px-8 lg:px-12 xl:px-16">
+        {/* Grade arquitetural sutil com fade radial no fundo */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 revisa-canvas-grid opacity-45 [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_78%)]"
+        />
 
-        <Card className="p-5 sm:p-6">
-          {!isConfigured ? (
-            <div
-              role="alert"
-              className="mb-4 rounded-xl border border-[var(--status-upcoming-border)] bg-[var(--status-upcoming-bg)] p-3.5 text-xs text-[var(--status-upcoming-text)] flex items-start gap-2.5"
-            >
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>
-                Firebase não configurado neste ambiente. Preencha as variáveis
-                no arquivo <code>.env.local</code> para habilitar o login.
-              </span>
-            </div>
-          ) : null}
-
-          {displayedError ? (
-            <div
-              role="alert"
-              className="mb-4 rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3.5 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2.5"
-            >
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>{displayedError}</span>
-            </div>
-          ) : null}
-
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="login-email"
-                className="block text-xs font-semibold text-ink-secondary"
-              >
-                E-mail
-              </label>
-              <div className="relative">
-                <Mail
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted"
-                />
-                <input
-                  id="login-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  inputMode="email"
-                  required
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (localError) setLocalError(null);
-                  }}
-                  placeholder="seu@email.com"
-                  className="w-full h-11 rounded-xl border border-line bg-surface-subtle pl-10 pr-3.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors"
-                />
+        {/* Barra superior de utilidade */}
+        <header className="relative z-10 w-full max-w-[420px] mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 lg:hidden">
+            <BrandLogo size={34} />
+            <div className="leading-none">
+              <div className="font-display text-base font-bold tracking-tight text-ink">
+                Revisa
+              </div>
+              <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-ink-muted mt-0.5">
+                Garage OS
               </div>
             </div>
+          </div>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="login-password"
-                className="block text-xs font-semibold text-ink-secondary"
+          <div className="hidden lg:inline-flex items-center gap-2 font-mono-tech text-[11px] uppercase tracking-[0.16em] text-ink-muted">
+            <span className="h-1.5 w-1.5 rounded-full bg-brand" />
+            <span>Acesso privado // 01</span>
+          </div>
+
+          <ThemeToggle variant="icon" />
+        </header>
+
+        {/* Área central do formulário */}
+        <main className="relative z-10 w-full max-w-[420px] mx-auto my-auto py-8 sm:py-10">
+          {/* Faixa compacta de assinatura Cockpit no mobile */}
+          <div className="mb-6 lg:hidden rounded-2xl border border-white/[0.08] bg-[var(--cockpit-bg)] px-4 py-3.5 text-slate-100 flex items-center justify-between gap-3 shadow-md revisa-enter">
+            <div className="min-w-0">
+              <div className="font-mono-tech text-[10px] uppercase tracking-[0.15em] text-emerald-400">
+                Mecânico de bolso
+              </div>
+              <div className="font-display text-sm font-semibold tracking-tight text-white mt-0.5 truncate">
+                Revisões, consumo e IA no seu ritmo.
+              </div>
+            </div>
+            <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono-tech text-[10px] uppercase tracking-[0.12em] text-emerald-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              Ativo
+            </span>
+          </div>
+
+          <div className="mb-6 revisa-enter">
+            <div className="hidden lg:inline-flex items-center gap-2 font-mono-tech text-[10px] uppercase tracking-[0.18em] text-brand mb-2.5">
+              <span className="h-px w-5 bg-brand/70" />
+              <span>Identificação do proprietário</span>
+            </div>
+            <h1 className="font-display text-[1.85rem] sm:text-[2rem] font-bold tracking-[-0.03em] leading-tight text-ink">
+              Entrar no Revisa
+            </h1>
+            <p className="mt-1.5 text-sm text-ink-secondary leading-relaxed">
+              Seu painel privado para revisões, lembretes antecipados e gastos
+              do veículo.
+            </p>
+          </div>
+
+          <Card elevated className="p-5 sm:p-7 revisa-enter-delay-1">
+            {!isConfigured ? (
+              <div
+                role="alert"
+                className="mb-5 rounded-xl border border-[var(--status-upcoming-border)] bg-[var(--status-upcoming-bg)] p-3.5 text-xs text-[var(--status-upcoming-text)] flex items-start gap-2.5"
               >
-                Senha
-              </label>
-              <div className="relative">
-                <Lock
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted"
-                />
-                <input
-                  id="login-password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (localError) setLocalError(null);
-                  }}
-                  placeholder="Digite sua senha"
-                  className="w-full h-11 rounded-xl border border-line bg-surface-subtle pl-10 pr-11 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>
+                  Firebase não configurado neste ambiente. Preencha as variáveis
+                  no arquivo <code>.env.local</code> para habilitar o login.
+                </span>
+              </div>
+            ) : null}
+
+            {displayedError ? (
+              <div
+                role="alert"
+                className="mb-5 rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3.5 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2.5"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{displayedError}</span>
+              </div>
+            ) : null}
+
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+              <Input
+                id="login-email"
+                name="email"
+                label="E-mail"
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                required
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (localError) setLocalError(null);
+                }}
+                placeholder="seu@email.com"
+                leftIcon={<Mail className="h-4 w-4" />}
+              />
+
+              <Input
+                id="login-password"
+                name="password"
+                label="Senha"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (localError) setLocalError(null);
+                }}
+                placeholder="Digite sua senha"
+                leftIcon={<Lock className="h-4 w-4" />}
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface-subtle transition-colors cursor-pointer"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                }
+              />
+
+              <div className="pt-1.5">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  disabled={submitting || !isConfigured}
+                  leftIcon={
+                    submitting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : undefined
+                  }
+                  rightIcon={
+                    !submitting ? (
+                      <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                    ) : undefined
+                  }
                 >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
+                  {submitting ? 'Entrando...' : 'Entrar'}
+                </Button>
               </div>
-            </div>
+            </form>
+          </Card>
 
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              fullWidth
-              disabled={submitting || !isConfigured}
-              leftIcon={
-                submitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : undefined
-              }
-            >
-              {submitting ? 'Entrando...' : 'Entrar'}
-            </Button>
-          </form>
-        </Card>
+          <div className="mt-5 flex items-center justify-center gap-2 text-xs text-ink-muted revisa-enter-delay-2">
+            <ShieldCheck
+              aria-hidden="true"
+              className="h-3.5 w-3.5 text-brand shrink-0"
+            />
+            <span>Acesso exclusivo privado • Sem cadastro público</span>
+          </div>
+        </main>
 
-        <div className="mt-5 flex items-center justify-center gap-2 text-xs text-ink-muted">
-          <ShieldCheck className="h-3.5 w-3.5 text-brand shrink-0" />
-          <span>Acesso exclusivo privado • Sem cadastro público</span>
-        </div>
-      </main>
-
-      <footer className="text-center text-[11px] text-ink-muted">
-        Revisa • Firebase Auth + Cloud Firestore
-      </footer>
+        {/* Rodapé técnico discreto */}
+        <footer className="relative z-10 w-full max-w-[420px] mx-auto flex items-center justify-between text-[10px] font-mono-tech uppercase tracking-[0.14em] text-ink-muted">
+          <span>Revisa // Precision</span>
+          <span>Firebase Auth • Firestore</span>
+        </footer>
+      </div>
     </div>
   );
 }

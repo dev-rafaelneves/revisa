@@ -1,33 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
-    <linearGradient id="bg" x1="48" y1="32" x2="464" y2="480" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0F766E" />
-      <stop offset="55%" stop-color="#0D9488" />
-      <stop offset="100%" stop-color="#3730A3" />
+    <linearGradient id="bg" x1="48" y1="24" x2="464" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1B212B" />
+      <stop offset="52%" stop-color="#10141B" />
+      <stop offset="100%" stop-color="#07090C" />
     </linearGradient>
-    <linearGradient id="ring" x1="112" y1="112" x2="400" y2="400" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98" />
-      <stop offset="100%" stop-color="#CCFBF1" stop-opacity="0.88" />
+    <linearGradient id="bezel" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28" />
+      <stop offset="45%" stop-color="#94A3B8" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.32" />
+    </linearGradient>
+    <linearGradient id="arc" x1="120" y1="330" x2="392" y2="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#94A3B8" stop-opacity="0.45" />
+      <stop offset="65%" stop-color="#F8FAFC" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#10B981" />
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="116" fill="url(#bg)" />
-  <!-- Arco de velocímetro automotivo -->
+  <rect width="512" height="512" rx="120" fill="url(#bg)" />
+  <rect x="10" y="10" width="492" height="492" rx="110" stroke="url(#bezel)" stroke-width="12" />
   <path
     d="M126 322 A148 148 0 1 1 386 322"
-    stroke="url(#ring)"
-    stroke-width="34"
+    stroke="url(#arc)"
+    stroke-width="28"
     stroke-linecap="round"
   />
-  <!-- Ponto de destaque verde (Em dia) -->
-  <circle cx="386" cy="322" r="18" fill="#34D399" />
-  <!-- Check de revisão preventiva no centro -->
+  <circle cx="386" cy="322" r="24" fill="#10B981" fill-opacity="0.22" />
+  <circle cx="386" cy="322" r="14" fill="#10B981" />
   <path
     d="M196 266 L240 310 L328 214"
-    stroke="#FFFFFF"
-    stroke-width="36"
+    stroke="#F8FAFC"
+    stroke-width="34"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
-  <!-- Base horizontal estilizada -->
-  <rect x="176" y="366" width="160" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.28" />
+  <rect x="184" y="372" width="144" height="16" rx="8" fill="#94A3B8" fill-opacity="0.28" />
+  <rect x="184" y="372" width="52" height="16" rx="8" fill="#10B981" />
 </svg>

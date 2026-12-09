@@ -2,8 +2,8 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'revisa-theme';
-export const LIGHT_THEME_COLOR = '#F2F2F7';
-export const DARK_THEME_COLOR = '#020617';
+export const LIGHT_THEME_COLOR = '#F3F4F6';
+export const DARK_THEME_COLOR = '#090B0E';
 
 export function isValidThemePreference(value: unknown): value is ThemePreference {
   return value === 'system' || value === 'light' || value === 'dark';
