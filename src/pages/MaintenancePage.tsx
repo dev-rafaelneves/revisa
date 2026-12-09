@@ -136,19 +136,26 @@ export function MaintenancePage() {
     });
   }, [allEvaluated, filter, searchTerm]);
 
+  const summary = evaluatedPlan?.summary ?? {
+    total: 0,
+    overdue: 0,
+    upcoming: 0,
+    ok: 0,
+    documentsOverdue: 0,
+    documentsUpcoming: 0,
+    healthStatus: 'ok' as const,
+  };
+
+  const totalForBar = Math.max(1, summary.total);
+  const overduePct = (summary.overdue / totalForBar) * 100;
+  const upcomingPct = (summary.upcoming / totalForBar) * 100;
+  const okPct = (summary.ok / totalForBar) * 100;
+
   const filters: Array<{ key: FilterKey; label: string; count: number }> = [
-    { key: 'all', label: 'Todos', count: evaluatedPlan?.summary.total ?? 0 },
-    {
-      key: 'overdue',
-      label: 'Atrasados',
-      count: evaluatedPlan?.summary.overdue ?? 0,
-    },
-    {
-      key: 'upcoming',
-      label: 'Próximos',
-      count: evaluatedPlan?.summary.upcoming ?? 0,
-    },
-    { key: 'ok', label: 'Em dia', count: evaluatedPlan?.summary.ok ?? 0 },
+    { key: 'all', label: 'Todos', count: summary.total },
+    { key: 'overdue', label: 'Atrasados', count: summary.overdue },
+    { key: 'upcoming', label: 'Próximos', count: summary.upcoming },
+    { key: 'ok', label: 'Em dia', count: summary.ok },
     { key: 'documents', label: 'Documentos', count: documentsCount },
   ];
 
@@ -211,30 +218,92 @@ export function MaintenancePage() {
         }
       />
 
-      {/* Faixa de odômetro referência */}
+      {/* Faixa Cockpit Obsidiana de Telemetria do Plano */}
       {odometer ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 py-3 text-xs">
-          <div className="flex items-center gap-2 text-ink-secondary">
-            <Gauge className="h-4 w-4 text-brand shrink-0" />
-            <span>
-              Base de cálculo:{' '}
-              <strong className="text-ink tabular-nums">
-                {odometer.projectedKm.toLocaleString('pt-BR')} km
-              </strong>
-              {odometer.isProjected ? (
-                <span className="text-brand font-medium">
-                  {' '}
-                  (projetado • real {odometer.realKm.toLocaleString('pt-BR')}{' '}
-                  km)
-                </span>
-              ) : null}
-            </span>
+        <section
+          aria-label="Telemetria do plano preventivo"
+          className="relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[var(--cockpit-bg)] text-slate-100 p-4 sm:p-5 space-y-4 shadow-[0_20px_48px_-22px_rgba(9,11,14,0.55)] revisa-enter"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 revisa-hairline-grid opacity-65"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 revisa-cockpit-glow"
+          />
+
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.05] text-emerald-400">
+                <Gauge className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-slate-400">
+                  Base de cálculo
+                </div>
+                <div className="font-mono-tech text-sm sm:text-base font-semibold text-white">
+                  {odometer.projectedKm.toLocaleString('pt-BR')} km
+                  {odometer.isProjected ? (
+                    <span className="ml-2 text-[11px] font-medium text-emerald-400">
+                      (projetado • real{' '}
+                      {odometer.realKm.toLocaleString('pt-BR')} km)
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.09] bg-white/[0.04] px-3 py-1.5 font-mono-tech text-[10.5px] text-slate-300">
+              Antecedência: {settings.alertLeadDays}d ou{' '}
+              {settings.alertLeadKm.toLocaleString('pt-BR')} km
+            </div>
           </div>
-          <span className="text-ink-muted tabular-nums">
-            Antecedência: {settings.alertLeadDays} dias ou{' '}
-            {settings.alertLeadKm.toLocaleString('pt-BR')} km
-          </span>
-        </div>
+
+          {/* Barra segmentada de saúde do plano */}
+          <div className="relative z-10 space-y-2">
+            <div className="h-2 w-full rounded-full bg-white/[0.08] overflow-hidden flex gap-0.5">
+              {summary.overdue > 0 ? (
+                <div
+                  className="h-full bg-rose-500 transition-all duration-500"
+                  style={{ width: `${overduePct}%` }}
+                />
+              ) : null}
+              {summary.upcoming > 0 ? (
+                <div
+                  className="h-full bg-amber-400 transition-all duration-500"
+                  style={{ width: `${upcomingPct}%` }}
+                />
+              ) : null}
+              {summary.ok > 0 ? (
+                <div
+                  className="h-full bg-emerald-400 transition-all duration-500"
+                  style={{ width: `${okPct}%` }}
+                />
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono-tech text-[10px] uppercase tracking-[0.12em]">
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="inline-flex items-center gap-1.5 text-rose-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+                  {summary.overdue} atrasado(s)
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-amber-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                  {summary.upcoming} próximo(s)
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  {summary.ok} em dia
+                </span>
+              </div>
+              <span className="text-slate-400">
+                {documentsCount} doc(s) • {summary.total} total
+              </span>
+            </div>
+          </div>
+        </section>
       ) : null}
 
       {pageError ? (
@@ -248,7 +317,7 @@ export function MaintenancePage() {
       ) : null}
 
       {/* Filtros + busca */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 revisa-enter-delay-1">
         <div
           role="tablist"
           aria-label="Filtrar revisões"
@@ -263,14 +332,20 @@ export function MaintenancePage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setFilter(f.key)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                   active
-                    ? 'border-brand bg-brand-soft text-brand-soft-text'
-                    : 'border-line bg-surface text-ink-secondary hover:text-ink'
+                    ? 'border-line-strong bg-action text-action-ink shadow-xs'
+                    : 'border-line bg-surface text-ink-secondary hover:text-ink hover:border-line-strong'
                 }`}
               >
                 <span>{f.label}</span>
-                <span className="rounded-full bg-surface/80 px-1.5 py-0.5 text-[10px] tabular-nums">
+                <span
+                  className={`rounded-md px-1.5 py-0.5 font-mono-tech text-[10px] ${
+                    active
+                      ? 'bg-white/15 dark:bg-black/15'
+                      : 'bg-surface-subtle text-ink-muted'
+                  }`}
+                >
                   {f.count}
                 </span>
               </button>
@@ -278,22 +353,22 @@ export function MaintenancePage() {
           })}
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted" />
+        <div className="relative w-full sm:w-64 group">
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted group-focus-within:text-brand transition-colors" />
           <input
             type="search"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Buscar revisão ou documento..."
             aria-label="Buscar revisão ou documento"
-            className="w-full h-9 rounded-xl border border-line bg-surface pl-9 pr-3 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand"
+            className="w-full h-10 rounded-xl border border-line bg-surface pl-9 pr-3 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 transition-all"
           />
         </div>
       </div>
 
       {/* Lista de revisões avaliadas */}
       {filteredItems.length > 0 ? (
-        <div className="space-y-3">
+        <div className="space-y-3.5 revisa-enter-delay-1">
           {filteredItems.map((evaluated) => (
             <MaintenanceItemCard
               key={evaluated.item.id}
@@ -305,8 +380,8 @@ export function MaintenancePage() {
           ))}
         </div>
       ) : (
-        <Card className="py-10 text-center space-y-3">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-subtle text-ink-muted">
+        <Card elevated className="py-12 text-center space-y-3">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-line bg-surface-subtle text-ink-muted">
             {filter === 'documents' ? (
               <FileText className="h-5 w-5" />
             ) : (
@@ -314,7 +389,7 @@ export function MaintenancePage() {
             )}
           </div>
           <div className="space-y-1">
-            <h3 className="text-sm font-bold text-ink">
+            <h3 className="font-display text-sm font-bold text-ink">
               Nenhum item encontrado neste filtro
             </h3>
             <p className="text-xs text-ink-secondary max-w-sm mx-auto">
@@ -339,9 +414,10 @@ export function MaintenancePage() {
         </Card>
       )}
 
-      {/* Histórico recente de revisões concluídas */}
-      <Card>
+      {/* Histórico recente de revisões concluídas — Linha do Tempo Técnica */}
+      <Card elevated className="revisa-enter-delay-2">
         <CardHeader
+          eyebrow="Diário de Bordo"
           title="Histórico de revisões concluídas"
           subtitle={
             maintenanceLogs.length > 0
@@ -349,36 +425,40 @@ export function MaintenancePage() {
               : 'Ao concluir uma revisão, o histórico completo e as NFs aparecem aqui'
           }
           icon={
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface-subtle text-ink-secondary">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface-subtle text-brand">
               <History className="h-4 w-4" />
             </div>
           }
         />
 
         {maintenanceLogs.length > 0 ? (
-          <div className="mt-4 divide-y divide-line">
+          <div className="mt-5 ml-2.5 border-l border-line pl-5 space-y-4">
             {maintenanceLogs.slice(0, 10).map((log) => (
               <div
                 key={log.id}
-                className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                className="relative rounded-xl border border-line bg-surface-subtle/40 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-[25px] top-4 h-2.5 w-2.5 rounded-full bg-brand ring-4 ring-[var(--bg-surface)]"
+                />
                 <div className="space-y-0.5 min-w-0">
-                  <div className="text-sm font-semibold text-ink">
+                  <div className="font-display text-sm font-semibold text-ink">
                     {log.itemTitle}
                   </div>
-                  <div className="text-xs text-ink-secondary tabular-nums">
+                  <div className="font-mono-tech text-[11px] text-ink-secondary">
                     {formatDatePtBr(log.date)} •{' '}
                     {log.odometerKm.toLocaleString('pt-BR')} km
                     {log.workshop ? ` • ${log.workshop}` : ''}
                   </div>
                   {log.notes ? (
-                    <p className="text-xs text-ink-muted">{log.notes}</p>
+                    <p className="text-xs text-ink-muted pt-0.5">{log.notes}</p>
                   ) : null}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   {log.cost !== undefined && log.cost > 0 ? (
-                    <span className="rounded-lg border border-line bg-surface-subtle px-2.5 py-1 text-xs font-bold tabular-nums text-ink">
+                    <span className="rounded-lg border border-line bg-surface px-2.5 py-1 font-mono-tech text-xs font-semibold text-ink">
                       {formatCurrencyBrl(log.cost)}
                     </span>
                   ) : null}
@@ -388,7 +468,7 @@ export function MaintenancePage() {
                       href={att.webViewLink}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg border border-line bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-soft-text hover:opacity-90"
+                      className="inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1 font-mono-tech text-[11px] font-semibold text-brand-soft-text hover:opacity-90 transition-opacity"
                     >
                       <Paperclip className="h-3 w-3" />
                       <span>NF</span>

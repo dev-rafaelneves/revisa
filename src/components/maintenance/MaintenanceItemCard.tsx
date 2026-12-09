@@ -100,15 +100,24 @@ export function MaintenanceItemCard({
   const isDocument = item.kind === 'document';
 
   return (
-    <Card className="space-y-3.5">
+    <Card
+      elevated
+      className="relative overflow-hidden pl-5 sm:pl-6 space-y-4 transition-all duration-150 hover:border-line-strong"
+    >
+      {/* Filete lateral semáforo de instrumento */}
+      <span
+        aria-hidden="true"
+        className={`absolute left-0 inset-y-0 w-[3.5px] ${BAR_COLORS[status]}`}
+      />
+
       {/* Cabeçalho do item */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
           <div
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line ${
               isDocument
                 ? 'bg-ai-soft text-ai'
-                : 'bg-brand-soft text-brand'
+                : 'bg-surface-subtle text-brand'
             }`}
           >
             {isDocument ? (
@@ -118,18 +127,18 @@ export function MaintenanceItemCard({
             )}
           </div>
           <div className="min-w-0">
-            <h3 className="text-[15px] font-bold tracking-tight text-ink leading-snug">
+            <h3 className="font-display text-[15.5px] font-bold tracking-[-0.015em] text-ink leading-snug">
               {item.title}
             </h3>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-secondary">
-              <span className="rounded-md bg-surface-subtle px-1.5 py-0.5 font-medium border border-line/70">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono-tech text-[10px] text-ink-secondary">
+              <span className="rounded-md bg-surface-subtle px-2 py-0.5 uppercase tracking-[0.06em] border border-line">
                 {CATEGORY_LABELS[item.category]}
               </span>
-              <span className="rounded-md bg-surface-subtle px-1.5 py-0.5 font-medium border border-line/70">
+              <span className="rounded-md bg-surface-subtle px-2 py-0.5 uppercase tracking-[0.06em] border border-line">
                 {SOURCE_LABELS[item.source]}
               </span>
               {item.intervalKm || item.intervalMonths ? (
-                <span className="tabular-nums text-ink-muted">
+                <span className="text-ink-muted">
                   A cada{' '}
                   {item.intervalKm
                     ? `${item.intervalKm.toLocaleString('pt-BR')} km`
@@ -145,18 +154,16 @@ export function MaintenanceItemCard({
         <StatusBadge tone={status} className="shrink-0" />
       </div>
 
-      {/* Barras de progresso duplas: Quilometragem + Data */}
+      {/* Barras de progresso duplas calibradas: Quilometragem + Data */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {item.nextDueKm !== undefined && remainingKm !== null ? (
-          <div className="rounded-xl border border-line bg-surface-subtle/70 p-3 space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary tabular-nums">
+          <div className="rounded-xl border border-line bg-surface-subtle/55 p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2 font-mono-tech text-[11px]">
+              <span className="inline-flex items-center gap-1.5 text-ink-secondary">
                 <Gauge className="h-3.5 w-3.5 text-ink-muted" />
                 Próx.: {item.nextDueKm.toLocaleString('pt-BR')} km
               </span>
-              <span
-                className={`font-semibold tabular-nums ${TEXT_TONES[kmStatus ?? 'ok']}`}
-              >
+              <span className={`font-semibold ${TEXT_TONES[kmStatus ?? 'ok']}`}>
                 {formatRemainingKm(remainingKm)}
               </span>
             </div>
@@ -166,10 +173,10 @@ export function MaintenanceItemCard({
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={kmProgressPercent ?? 0}
-              className="h-2 w-full rounded-full bg-line/70 overflow-hidden"
+              className="h-1.5 w-full rounded-full bg-line overflow-hidden"
             >
               <div
-                className={`h-full rounded-full transition-all duration-300 ${BAR_COLORS[kmStatus ?? 'ok']}`}
+                className={`h-full rounded-full transition-all duration-500 ease-out ${BAR_COLORS[kmStatus ?? 'ok']}`}
                 style={{ width: `${Math.max(4, kmProgressPercent ?? 0)}%` }}
               />
             </div>
@@ -177,14 +184,14 @@ export function MaintenanceItemCard({
         ) : null}
 
         {item.nextDueDate && remainingDays !== null ? (
-          <div className="rounded-xl border border-line bg-surface-subtle/70 p-3 space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary tabular-nums">
+          <div className="rounded-xl border border-line bg-surface-subtle/55 p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2 font-mono-tech text-[11px]">
+              <span className="inline-flex items-center gap-1.5 text-ink-secondary">
                 <Calendar className="h-3.5 w-3.5 text-ink-muted" />
                 Prazo: {formatDatePtBr(item.nextDueDate)}
               </span>
               <span
-                className={`font-semibold tabular-nums ${TEXT_TONES[dateStatus ?? 'ok']}`}
+                className={`font-semibold ${TEXT_TONES[dateStatus ?? 'ok']}`}
               >
                 {formatRemainingDays(remainingDays)}
               </span>
@@ -195,10 +202,10 @@ export function MaintenanceItemCard({
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={dateProgressPercent ?? 0}
-              className="h-2 w-full rounded-full bg-line/70 overflow-hidden"
+              className="h-1.5 w-full rounded-full bg-line overflow-hidden"
             >
               <div
-                className={`h-full rounded-full transition-all duration-300 ${BAR_COLORS[dateStatus ?? 'ok']}`}
+                className={`h-full rounded-full transition-all duration-500 ease-out ${BAR_COLORS[dateStatus ?? 'ok']}`}
                 style={{ width: `${Math.max(4, dateProgressPercent ?? 0)}%` }}
               />
             </div>
@@ -211,7 +218,7 @@ export function MaintenanceItemCard({
         <div className="space-y-1 text-xs text-ink-secondary">
           {item.notes ? <p className="leading-relaxed">{item.notes}</p> : null}
           {item.lastDoneDate ? (
-            <p className="text-[11px] text-ink-muted tabular-nums">
+            <p className="font-mono-tech text-[10.5px] text-ink-muted">
               Última conclusão: {formatDatePtBr(item.lastDoneDate)}
               {item.lastDoneKm !== undefined
                 ? ` aos ${item.lastDoneKm.toLocaleString('pt-BR')} km`
@@ -222,7 +229,7 @@ export function MaintenanceItemCard({
       ) : null}
 
       {/* Ações do cartão */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line">
         <Button
           variant="primary"
           size="sm"
@@ -232,12 +239,12 @@ export function MaintenanceItemCard({
           {isDocument ? 'Registrar renovação' : 'Concluir revisão'}
         </Button>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => onEdit(evaluated)}
             aria-label={`Editar ${item.title}`}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:text-ink hover:bg-surface-subtle transition-colors cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-subtle/60 text-ink-secondary hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
           >
             <Pencil className="h-3.5 w-3.5" />
           </button>
@@ -245,7 +252,7 @@ export function MaintenanceItemCard({
             type="button"
             onClick={() => onDelete(evaluated)}
             aria-label={`Excluir ${item.title}`}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:text-[var(--status-overdue-text)] hover:bg-[var(--status-overdue-bg)] transition-colors cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-subtle/60 text-ink-secondary hover:text-[var(--status-overdue-text)] hover:border-[var(--status-overdue-border)] hover:bg-[var(--status-overdue-bg)] transition-colors cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>

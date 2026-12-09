@@ -46,23 +46,23 @@ export function Modal({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-black/65 backdrop-blur-[3px]"
       />
 
       {/* Dialog panel */}
       <div
-        className={`relative z-10 w-full ${maxWidthClass} max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-2xl border border-line bg-surface shadow-2xl overflow-hidden`}
+        className={`relative z-10 w-full ${maxWidthClass} max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-2xl border border-line-strong/80 bg-surface shadow-[0_28px_72px_-20px_rgba(0,0,0,0.65)] overflow-hidden revisa-enter`}
       >
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-line shrink-0">
           <div className="min-w-0">
             <h2
               id={titleId}
-              className="text-base sm:text-lg font-bold tracking-tight text-ink"
+              className="font-display text-base sm:text-lg font-bold tracking-[-0.02em] text-ink"
             >
               {title}
             </h2>
             {subtitle ? (
-              <p className="text-xs text-ink-secondary mt-0.5 leading-snug">
+              <p className="font-mono-tech text-[11px] text-ink-secondary mt-0.5 leading-snug">
                 {subtitle}
               </p>
             ) : null}
@@ -71,7 +71,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-ink-muted hover:text-ink hover:bg-surface-subtle transition-colors cursor-pointer"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-subtle/70 text-ink-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -80,7 +80,7 @@ export function Modal({
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
 
         {footer ? (
-          <div className="px-5 py-3.5 border-t border-line bg-surface-subtle/60 shrink-0">
+          <div className="px-5 py-3.5 border-t border-line bg-surface-subtle/50 shrink-0">
             {footer}
           </div>
         ) : null}
