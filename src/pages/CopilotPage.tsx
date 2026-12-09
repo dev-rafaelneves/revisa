@@ -326,27 +326,61 @@ export function CopilotPage() {
         }
       />
 
-      {/* Faixa de contexto do carro injetado automaticamente */}
+      {/* Faixa Cockpit Obsidiana de contexto do carro injetado automaticamente */}
       {activeVehicle && odometer && evaluatedPlan ? (
-        <div className="rounded-2xl border border-line bg-surface px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2 text-ink-secondary">
-            <CarFront className="h-4 w-4 text-ai shrink-0" />
-            <span className="font-semibold text-ink">
-              {activeVehicle.brand} {activeVehicle.model} ({activeVehicle.year})
-            </span>
-            <span className="tabular-nums">
-              • {odometer.projectedKm.toLocaleString('pt-BR')} km
-              {odometer.isProjected ? ' (est.)' : ''}
-            </span>
-            <span className="text-ink-muted">
-              • {evaluatedPlan.summary.overdue} atrasado(s),{' '}
-              {evaluatedPlan.summary.upcoming} próximo(s)
+        <section
+          aria-label="Contexto do veículo enviado à IA"
+          className="relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[var(--cockpit-bg)] text-slate-100 px-4 py-3.5 shadow-[0_18px_44px_-22px_rgba(9,11,14,0.55)] revisa-enter"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 revisa-hairline-grid opacity-65"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(460px circle at 10% 15%, rgba(59, 130, 246, 0.16), transparent 58%), radial-gradient(420px circle at 92% 85%, rgba(16, 185, 129, 0.12), transparent 60%)',
+            }}
+          />
+
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-blue-400/25 bg-blue-500/15 text-blue-300">
+                <CarFront className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-display text-xs sm:text-sm font-semibold text-white truncate">
+                  {activeVehicle.brand} {activeVehicle.model} (
+                  {activeVehicle.year})
+                </div>
+                <div className="font-mono-tech text-[10.5px] text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                  <span>
+                    {odometer.projectedKm.toLocaleString('pt-BR')} km
+                    {odometer.isProjected ? ' (est.)' : ''}
+                  </span>
+                  <span aria-hidden="true">•</span>
+                  <span
+                    className={
+                      evaluatedPlan.summary.overdue > 0
+                        ? 'text-rose-300'
+                        : 'text-slate-300'
+                    }
+                  >
+                    {evaluatedPlan.summary.overdue} atrasado(s),{' '}
+                    {evaluatedPlan.summary.upcoming} próximo(s)
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/25 bg-blue-500/10 px-2.5 py-1 font-mono-tech text-[10px] uppercase tracking-[0.12em] text-blue-200 shrink-0">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              Contexto enviado automaticamente
             </span>
           </div>
-          <span className="text-[11px] font-medium text-ai">
-            Contexto enviado automaticamente
-          </span>
-        </div>
+        </section>
       ) : null}
 
       {/* Aviso quando chave Gemini não está configurada */}
@@ -371,20 +405,29 @@ export function CopilotPage() {
       ) : null}
 
       {/* Área principal de conversa */}
-      <Card padded={false} className="overflow-hidden flex flex-col">
-        <div className="p-4 sm:p-5 space-y-4 min-h-[340px] max-h-[56dvh] overflow-y-auto">
+      <Card
+        elevated
+        padded={false}
+        className="overflow-hidden flex flex-col revisa-enter-delay-1"
+      >
+        <div className="p-4 sm:p-6 space-y-4 min-h-[360px] max-h-[58dvh] overflow-y-auto">
           {loadingHistory ? (
-            <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-ink-secondary">
+            <div className="py-12 flex flex-col items-center justify-center gap-2.5 text-xs text-ink-secondary">
               <Loader2 className="h-5 w-5 animate-spin text-ai" />
-              <span>Carregando histórico da conversa...</span>
+              <span className="font-mono-tech text-[11px]">
+                Carregando histórico da conversa...
+              </span>
             </div>
           ) : messages.length === 0 ? (
-            <div className="py-6 space-y-5">
-              <div className="flex flex-col items-center text-center max-w-md mx-auto space-y-2">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ai-soft text-ai">
-                  <Sparkles className="h-6 w-6" />
+            <div className="py-6 sm:py-8 space-y-6">
+              <div className="flex flex-col items-center text-center max-w-md mx-auto space-y-2.5">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-line bg-ai-soft text-ai shadow-xs">
+                  <Sparkles className="h-5 w-5" />
                 </div>
-                <h2 className="text-base font-bold text-ink">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-ai">
+                  Diagnóstico & Orientação
+                </div>
+                <h2 className="font-display text-lg font-bold tracking-tight text-ink">
                   Como posso ajudar com o seu{' '}
                   {activeVehicle?.model ?? 'carro'} hoje?
                 </h2>
@@ -395,14 +438,14 @@ export function CopilotPage() {
                 </p>
               </div>
 
-              {/* Chips de perguntas sugeridas */}
+              {/* Grade técnica 2x2 de perguntas sugeridas */}
               {suggestedPrompts.length > 0 ? (
-                <div className="space-y-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted text-center">
+                <div className="space-y-2.5 max-w-2xl mx-auto">
+                  <div className="font-mono-tech text-[10px] font-medium uppercase tracking-[0.16em] text-ink-muted text-center">
                     Perguntas sugeridas para o seu carro
                   </div>
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {suggestedPrompts.map((prompt) => (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {suggestedPrompts.map((prompt, idx) => (
                       <button
                         key={prompt}
                         type="button"
@@ -414,9 +457,14 @@ export function CopilotPage() {
                             setInputText(prompt);
                           }
                         }}
-                        className="rounded-xl border border-line bg-surface-subtle hover:border-ai hover:bg-ai-soft/50 px-3 py-2 text-xs font-medium text-ink text-left transition-colors cursor-pointer"
+                        className="group rounded-xl border border-line bg-surface-subtle/55 hover:border-ai/60 hover:bg-ai-soft/45 px-3.5 py-3 text-left transition-all cursor-pointer flex items-start gap-2.5"
                       >
-                        {prompt}
+                        <span className="font-mono-tech text-[10px] text-ai/80 mt-0.5 shrink-0">
+                          0{idx + 1}
+                        </span>
+                        <span className="text-xs font-medium text-ink leading-snug">
+                          {prompt}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -433,10 +481,10 @@ export function CopilotPage() {
                     className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
                   >
                     <div
-                      className={`max-w-[90%] sm:max-w-[82%] rounded-2xl px-4 py-3 space-y-2 ${
+                      className={`max-w-[90%] sm:max-w-[82%] rounded-2xl px-4 py-3.5 space-y-2 ${
                         isUser
-                          ? 'bg-brand text-white rounded-br-md'
-                          : 'bg-surface-subtle border border-line text-ink rounded-bl-md'
+                          ? 'bg-action text-action-ink rounded-br-md shadow-xs'
+                          : 'bg-surface-subtle/75 border border-line text-ink rounded-bl-md'
                       }`}
                     >
                       {msg.imagePreviewDataUrl ? (
@@ -456,21 +504,19 @@ export function CopilotPage() {
                       )}
 
                       <div
-                        className={`flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] ${
-                          isUser ? 'text-white/75' : 'text-ink-muted'
+                        className={`flex flex-wrap items-center justify-between gap-2 pt-1.5 font-mono-tech text-[10px] ${
+                          isUser ? 'opacity-70' : 'text-ink-muted'
                         }`}
                       >
                         {!isUser && msg.modelUsed ? (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-surface px-1.5 py-0.5 font-medium text-ai border border-line/70">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-surface px-2 py-0.5 font-medium text-ai border border-line">
                             <Sparkles className="h-2.5 w-2.5" />
                             {msg.modelUsed}
                           </span>
                         ) : (
                           <span />
                         )}
-                        <span className="tabular-nums">
-                          {formatMessageTime(msg.createdAt)}
-                        </span>
+                        <span>{formatMessageTime(msg.createdAt)}</span>
                       </div>
                     </div>
                   </div>
@@ -483,7 +529,7 @@ export function CopilotPage() {
                   aria-live="polite"
                   className="flex items-start"
                 >
-                  <div className="rounded-2xl rounded-bl-md border border-line bg-surface-subtle px-4 py-3 text-xs text-ink-secondary flex items-center gap-2">
+                  <div className="rounded-2xl rounded-bl-md border border-line bg-surface-subtle px-4 py-3 font-mono-tech text-[11px] text-ink-secondary flex items-center gap-2.5">
                     <Loader2 className="h-4 w-4 animate-spin text-ai" />
                     <span>
                       Analisando os dados do seu carro na cascata Gemini...
@@ -507,13 +553,13 @@ export function CopilotPage() {
           </div>
         ) : null}
 
-        {/* Barra de composição com fotos (galeria + câmera) */}
+        {/* Barra de composição unificada com fotos (galeria + câmera) */}
         <form
           onSubmit={handleFormSubmit}
           className="border-t border-line bg-surface-subtle/50 p-3 sm:p-4 space-y-2.5"
         >
           {pendingImage ? (
-            <div className="inline-flex items-center gap-2.5 rounded-xl border border-line bg-surface p-2 pr-3">
+            <div className="inline-flex items-center gap-2.5 rounded-xl border border-line bg-surface p-2 pr-3 shadow-xs">
               <img
                 src={pendingImage.previewDataUrl}
                 alt="Prévia da foto selecionada"
@@ -523,7 +569,7 @@ export function CopilotPage() {
                 <div className="text-xs font-semibold text-ink truncate max-w-44">
                   {pendingImage.fileName}
                 </div>
-                <div className="text-[11px] text-ink-muted">
+                <div className="font-mono-tech text-[10px] text-brand">
                   Pronta para análise visual
                 </div>
               </div>
@@ -542,7 +588,7 @@ export function CopilotPage() {
             {/* Galeria */}
             <label
               title="Anexar foto da galeria"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-secondary hover:text-ai hover:border-ai transition-colors cursor-pointer"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-secondary hover:text-ai hover:border-ai transition-colors cursor-pointer"
             >
               <ImagePlus className="h-4 w-4" />
               <input
@@ -557,7 +603,7 @@ export function CopilotPage() {
             {/* Câmera */}
             <label
               title="Tirar foto com a câmera"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-secondary hover:text-ai hover:border-ai transition-colors cursor-pointer"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-secondary hover:text-ai hover:border-ai transition-colors cursor-pointer"
             >
               <Camera className="h-4 w-4" />
               <input
@@ -578,13 +624,14 @@ export function CopilotPage() {
               disabled={sending}
               aria-label="Mensagem para o Copiloto mecânico"
               placeholder="Pergunte sobre barulhos, luz no painel, orçamento ou revisões..."
-              className="flex-1 min-h-10 max-h-28 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ai focus:ring-2 focus:ring-ai/20 resize-none"
+              className="flex-1 min-h-11 max-h-28 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ai focus:ring-2 focus:ring-ai/15 resize-none transition-all"
             />
 
             <Button
               type="submit"
               variant="ai"
               size="md"
+              className="h-11"
               disabled={sending || (!inputText.trim() && !pendingImage)}
               aria-label="Enviar mensagem"
               leftIcon={
@@ -602,12 +649,12 @@ export function CopilotPage() {
       </Card>
 
       {/* Aviso permanente de segurança mecânica */}
-      <div className="rounded-xl border border-line bg-surface px-3.5 py-2.5 flex items-start gap-2.5 text-[11px] text-ink-secondary">
+      <div className="rounded-xl border border-line bg-surface/80 px-4 py-3 flex items-start gap-2.5 text-[11px] text-ink-secondary revisa-enter-delay-2">
         <ShieldAlert className="h-4 w-4 text-[var(--status-upcoming-dot)] shrink-0 mt-0.5" />
         <p className="leading-relaxed">
-          <strong>Aviso de segurança mecânica:</strong> o Copiloto com IA
-          oferece orientação educativa para ajudar no dia a dia, mas não
-          substitui avaliação presencial. Em casos de freios, direção,
+          <strong className="text-ink">Aviso de segurança mecânica:</strong> o
+          Copiloto com IA oferece orientação educativa para ajudar no dia a dia,
+          mas não substitui avaliação presencial. Em casos de freios, direção,
           superaquecimento, luz vermelha piscando ou vazamentos, pare em local
           seguro e procure um mecânico qualificado.
         </p>
