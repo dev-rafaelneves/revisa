@@ -165,4 +165,22 @@ describe('Passo 10 — Automação Diária (scripts/reminderCore.mjs & GitHub Ac
     expect(setupDoc).toContain('npx web-push generate-vapid-keys');
     expect(setupDoc).toContain('FIREBASE_SERVICE_ACCOUNT_JSON');
   });
+
+  it('normaliza VAPID_SUBJECT para URL válida (mailto: ou https://) evitando falha no web-push', () => {
+    expect(
+      reminderCore.normalizeVapidSubject('rafael.neves@gmail.com'),
+    ).toBe('mailto:rafael.neves@gmail.com');
+    expect(
+      reminderCore.normalizeVapidSubject('mailto:rafael.neves@gmail.com'),
+    ).toBe('mailto:rafael.neves@gmail.com');
+    expect(
+      reminderCore.normalizeVapidSubject('https://revisa-d8704.web.app'),
+    ).toBe('https://revisa-d8704.web.app');
+    expect(
+      reminderCore.normalizeVapidSubject(''),
+    ).toBe('https://revisa-d8704.web.app');
+    expect(
+      reminderCore.normalizeVapidSubject('valor invalido sem email'),
+    ).toBe('https://revisa-d8704.web.app');
+  });
 });

@@ -278,6 +278,43 @@ export function buildPushNotificationPayload(vehicle, alertsToSend) {
   };
 }
 
+export function normalizeVapidSubject(
+  rawSubject,
+  fallbackUrl = 'https://revisa-d8704.web.app',
+) {
+  const cleaned = String(rawSubject || '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .trim();
+
+  if (!cleaned) {
+    return fallbackUrl;
+  }
+
+  if (/^mailto:/i.test(cleaned)) {
+    return `mailto:${cleaned.slice(7).trim()}`;
+  }
+
+  if (/^https?:\/\//i.test(cleaned)) {
+    return cleaned;
+  }
+
+  if (cleaned.includes('@') && !/\s/.test(cleaned)) {
+    return `mailto:${cleaned}`;
+  }
+
+  try {
+    const asUrl = new URL(`https://${cleaned}`);
+    if (asUrl.hostname.includes('.')) {
+      return asUrl.origin;
+    }
+  } catch {
+    // Cai no fallback válido
+  }
+
+  return fallbackUrl;
+}
+
 export function buildEmailHtml(
   vehicle,
   alertsToSend,

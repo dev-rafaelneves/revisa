@@ -6,6 +6,7 @@ import {
   buildEmailHtml,
   buildPushNotificationPayload,
   evaluateDueAlerts,
+  normalizeVapidSubject,
   projectOdometerKm,
   shouldSendNotification,
 } from './reminderCore.mjs';
@@ -32,7 +33,9 @@ function initAdminFirestore() {
 function configureWebPush() {
   const publicKey = process.env.VAPID_PUBLIC_KEY?.trim();
   const privateKey = process.env.VAPID_PRIVATE_KEY?.trim();
-  const subject = process.env.VAPID_SUBJECT?.trim() || 'mailto:revisa@localhost';
+  const appUrl =
+    process.env.APP_URL?.trim() || 'https://revisa-d8704.web.app';
+  const subject = normalizeVapidSubject(process.env.VAPID_SUBJECT, appUrl);
 
   if (!publicKey || !privateKey) {
     console.warn(
