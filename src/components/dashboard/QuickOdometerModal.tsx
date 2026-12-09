@@ -8,6 +8,7 @@ import {
   updateVehicle,
 } from '../../services/firestoreRepo';
 import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 
 interface QuickOdometerModalProps {
@@ -144,57 +145,51 @@ export function QuickOdometerModal({
           <button
             type="button"
             onClick={() => setKmInput(String(projection.projectedKm))}
-            className="w-full rounded-xl border border-brand/30 bg-brand-soft px-3.5 py-2.5 text-left text-xs text-brand-soft-text flex items-center justify-between gap-2 hover:opacity-95 cursor-pointer"
+            className="w-full rounded-xl border border-brand/30 bg-brand-soft px-3.5 py-2.5 text-left text-xs text-brand-soft-text flex items-center justify-between gap-2 hover:opacity-95 transition-opacity cursor-pointer"
           >
             <span className="flex items-center gap-2 font-medium">
               <Sparkles className="h-3.5 w-3.5 text-brand shrink-0" />
               <span>
-                Estimativa atual (~{projection.estimatedMonthlyKm.toLocaleString('pt-BR')} km/mês):
+                Estimativa atual (~
+                {projection.estimatedMonthlyKm.toLocaleString('pt-BR')} km/mês):
               </span>
             </span>
-            <strong className="tabular-nums font-bold shrink-0">
+            <strong className="font-mono-tech font-semibold shrink-0">
               {projection.projectedKm.toLocaleString('pt-BR')} km
             </strong>
           </button>
         ) : null}
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="quick-odo-km"
-            className="block text-xs font-semibold text-ink-secondary"
-          >
-            Quilometragem atual no painel (km) *
-          </label>
-          <div className="relative">
-            <Gauge className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-brand" />
-            <input
-              id="quick-odo-km"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              required
-              autoFocus
-              value={kmInput}
-              onChange={(e) => {
-                setKmInput(e.target.value);
-                if (error) setError(null);
-              }}
-              className="w-full h-12 rounded-xl border border-line bg-surface-subtle pl-10 pr-12 text-lg font-bold tabular-nums text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
-            />
-            <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-ink-muted">
+        <Input
+          id="quick-odo-km"
+          label="Quilometragem atual no painel (km) *"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          required
+          autoFocus
+          value={kmInput}
+          onChange={(e) => {
+            setKmInput(e.target.value);
+            if (error) setError(null);
+          }}
+          leftIcon={<Gauge className="h-4 w-4" />}
+          rightSlot={
+            <span className="pointer-events-none pr-1.5 font-mono-tech text-xs font-semibold text-ink-muted">
               km
             </span>
-          </div>
-        </div>
+          }
+          className="font-mono-tech text-lg font-bold"
+        />
 
         {/* Botões rápidos de incremento */}
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-3 gap-2">
           {INCREMENT_CHIPS.map((delta) => (
             <button
               key={delta}
               type="button"
               onClick={() => applyIncrement(delta)}
-              className="rounded-xl border border-line bg-surface-subtle px-3 py-1.5 text-xs font-semibold tabular-nums text-ink-secondary hover:text-ink hover:border-brand transition-colors cursor-pointer"
+              className="rounded-xl border border-line bg-surface-subtle px-3 py-2 font-mono-tech text-xs font-semibold text-ink-secondary hover:text-ink hover:border-brand/60 transition-colors cursor-pointer"
             >
               +{delta.toLocaleString('pt-BR')} km
             </button>
@@ -203,25 +198,21 @@ export function QuickOdometerModal({
 
         {isLowerThanReal ? (
           <div className="rounded-xl border border-[var(--status-upcoming-border)] bg-[var(--status-upcoming-bg)] p-2.5 text-[11px] text-[var(--status-upcoming-text)]">
-            Atenção: o valor digitado ({parsedPreview.toLocaleString('pt-BR')} km) é menor que a última leitura registrada ({projection.realKm.toLocaleString('pt-BR')} km). Confirme apenas se estiver corrigindo um erro de digitação.
+            Atenção: o valor digitado ({parsedPreview.toLocaleString('pt-BR')}{' '}
+            km) é menor que a última leitura registrada (
+            {projection.realKm.toLocaleString('pt-BR')} km). Confirme apenas se
+            estiver corrigindo um erro de digitação.
           </div>
         ) : null}
 
-        <div className="space-y-1">
-          <label
-            htmlFor="quick-odo-date"
-            className="block text-xs font-semibold text-ink-secondary"
-          >
-            Data da leitura
-          </label>
-          <input
-            id="quick-odo-date"
-            type="date"
-            value={dateInput}
-            onChange={(e) => setDateInput(e.target.value)}
-            className="w-full h-10 rounded-xl border border-line bg-surface-subtle px-3 text-sm tabular-nums text-ink focus:outline-none focus:border-brand"
-          />
-        </div>
+        <Input
+          id="quick-odo-date"
+          label="Data da leitura"
+          type="date"
+          value={dateInput}
+          onChange={(e) => setDateInput(e.target.value)}
+          className="font-mono-tech"
+        />
       </form>
     </Modal>
   );

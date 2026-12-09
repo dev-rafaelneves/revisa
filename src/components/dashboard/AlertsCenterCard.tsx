@@ -80,8 +80,9 @@ export function AlertsCenterCard({
   const visibleAlerts = alertItems.slice(0, 5);
 
   return (
-    <Card className="space-y-4">
+    <Card elevated className="space-y-4">
       <CardHeader
+        eyebrow="Telemetria de Revisões"
         title="Central de alertas antecipados"
         subtitle={
           alertItems.length > 0
@@ -90,12 +91,12 @@ export function AlertsCenterCard({
         }
         icon={
           <div
-            className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+            className={`flex h-10 w-10 items-center justify-center rounded-xl border ${
               summary.overdue > 0
-                ? 'bg-[var(--status-overdue-bg)] text-[var(--status-overdue-text)]'
+                ? 'border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] text-[var(--status-overdue-text)]'
                 : summary.upcoming > 0
-                  ? 'bg-[var(--status-upcoming-bg)] text-[var(--status-upcoming-text)]'
-                  : 'bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]'
+                  ? 'border-[var(--status-upcoming-border)] bg-[var(--status-upcoming-bg)] text-[var(--status-upcoming-text)]'
+                  : 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]'
             }`}
           >
             {summary.overdue > 0 ? (
@@ -110,7 +111,7 @@ export function AlertsCenterCard({
         action={
           <Link
             to="/revisoes"
-            className="inline-flex items-center gap-0.5 text-xs font-semibold text-brand hover:underline"
+            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-subtle px-2.5 py-1.5 font-mono-tech text-[10.5px] font-medium text-ink-secondary hover:text-ink hover:border-line-strong transition-colors"
           >
             <span>Ver plano</span>
             <ChevronRight className="h-3.5 w-3.5" />
@@ -122,7 +123,7 @@ export function AlertsCenterCard({
       {summary.overdue > 0 ? (
         <div
           role="status"
-          className="rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--status-overdue-text)] flex items-center justify-between gap-2"
+          className="rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] px-3.5 py-3 text-xs font-medium text-[var(--status-overdue-text)] flex items-center justify-between gap-2"
         >
           <span>
             Você tem <strong>{summary.overdue}</strong>{' '}
@@ -133,7 +134,7 @@ export function AlertsCenterCard({
       ) : summary.upcoming > 0 ? (
         <div
           role="status"
-          className="rounded-xl border border-[var(--status-upcoming-border)] bg-[var(--status-upcoming-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--status-upcoming-text)]"
+          className="rounded-xl border border-[var(--status-upcoming-border)] bg-[var(--status-upcoming-bg)] px-3.5 py-3 text-xs font-medium text-[var(--status-upcoming-text)]"
         >
           <strong>{summary.upcoming}</strong>{' '}
           {summary.upcoming === 1
@@ -156,20 +157,20 @@ export function AlertsCenterCard({
 
       {/* Lista de alertas acionáveis */}
       {visibleAlerts.length > 0 ? (
-        <div className="divide-y divide-line">
+        <div className="divide-y divide-line rounded-xl border border-line bg-surface-subtle/35">
           {visibleAlerts.map((entry) => (
             <div
               key={entry.item.id}
-              className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+              className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-surface-subtle/65 transition-colors"
             >
-              <div className="min-w-0 space-y-0.5">
+              <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-ink truncate">
+                  <span className="font-display text-sm font-semibold text-ink truncate">
                     {entry.item.title}
                   </span>
                   <StatusBadge tone={entry.status} />
                 </div>
-                <div className="flex items-center gap-1.5 text-xs text-ink-secondary tabular-nums">
+                <div className="flex items-center gap-1.5 font-mono-tech text-[11px] text-ink-secondary">
                   <Clock className="h-3.5 w-3.5 text-ink-muted shrink-0" />
                   <span>
                     {buildAlertReasonText(entry, projectedKm, kmPerDay)}
@@ -194,7 +195,7 @@ export function AlertsCenterCard({
         <div className="pt-1">
           <Link
             to="/revisoes?filtro=overdue"
-            className="text-xs font-semibold text-brand hover:underline"
+            className="font-mono-tech text-[11px] font-medium text-brand hover:underline"
           >
             Ver todos os {alertItems.length} alertas no plano de revisões →
           </Link>

@@ -1,25 +1,14 @@
 import { useMemo, useState } from 'react';
-import {
-  CarFront,
-  Fuel,
-  Gauge,
-  Pencil,
-  Receipt,
-  Sparkles,
-  Wrench,
-} from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { AlertsCenterCard } from '../components/dashboard/AlertsCenterCard';
 import { MonthlyFinanceSnapshotCard } from '../components/dashboard/MonthlyFinanceSnapshotCard';
 import { QuickOdometerModal } from '../components/dashboard/QuickOdometerModal';
+import { VehicleCockpitHero } from '../components/dashboard/VehicleCockpitHero';
 import { ExpenseFormModal } from '../components/expenses/ExpenseFormModal';
-import { formatDatePtBr } from '../components/expenses/expenseMeta';
 import { CompleteMaintenanceModal } from '../components/maintenance/CompleteMaintenanceModal';
 import { MaintenanceItemFormModal } from '../components/maintenance/MaintenanceItemFormModal';
-import { Button } from '../components/ui/Button';
-import { Card } from '../components/ui/Card';
 import { SectionHeader } from '../components/ui/SectionHeader';
-import { StatTile } from '../components/ui/StatTile';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { useVehicle } from '../context/VehicleContext';
@@ -101,6 +90,36 @@ export function HomePage() {
     setExpenseModalOpen(true);
   }
 
+  const semaphoreTiles = [
+    {
+      to: '/revisoes?filtro=overdue',
+      label: 'Atrasados',
+      value: summary.overdue,
+      hint: 'Ação imediata',
+      accentBar: 'bg-[var(--status-overdue-dot)]',
+      valueColor: 'text-[var(--status-overdue-text)]',
+      hoverBorder: 'hover:border-[var(--status-overdue-border)]',
+    },
+    {
+      to: '/revisoes?filtro=upcoming',
+      label: 'Próximos',
+      value: summary.upcoming,
+      hint: `≤ ${settings.alertLeadDays}d / ${settings.alertLeadKm.toLocaleString('pt-BR')} km`,
+      accentBar: 'bg-[var(--status-upcoming-dot)]',
+      valueColor: 'text-[var(--status-upcoming-text)]',
+      hoverBorder: 'hover:border-[var(--status-upcoming-border)]',
+    },
+    {
+      to: '/revisoes?filtro=ok',
+      label: 'Em dia',
+      value: summary.ok,
+      hint: 'Tudo regular',
+      accentBar: 'bg-[var(--status-ok-dot)]',
+      valueColor: 'text-[var(--status-ok-text)]',
+      hoverBorder: 'hover:border-[var(--status-ok-border)]',
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <SectionHeader
@@ -121,166 +140,66 @@ export function HomePage() {
         }
       />
 
-      {/* 1. Card do Veículo + Odômetro em 1 toque */}
-      <Card className="relative overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-brand/10 blur-2xl"
-        />
-        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5 min-w-0">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-              <CarFront className="h-6 w-6" />
-            </div>
-            <div className="space-y-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-bold tracking-tight text-ink truncate">
-                  {activeVehicle
-                    ? activeVehicle.nickname ||
-                      `${activeVehicle.brand} ${activeVehicle.model}`
-                    : 'Nenhum veículo ativo'}
-                </h2>
-                {activeVehicle ? (
-                  <StatusBadge
-                    tone="info"
-                    label={`${activeVehicle.year} • ${activeVehicle.fuelType.toUpperCase()}`}
-                    showDot={false}
-                  />
-                ) : null}
-              </div>
-              <p className="text-sm text-ink-secondary">
-                {activeVehicle
-                  ? `${activeVehicle.brand} ${activeVehicle.model}${activeVehicle.plate ? ` • Placa ${activeVehicle.plate}` : ''}`
-                  : 'Configure seu carro pelo onboarding.'}
-              </p>
-              {odometer ? (
-                <p className="text-[11px] text-ink-muted tabular-nums">
-                  Ritmo médio: ~
-                  {odometer.estimatedMonthlyKm.toLocaleString('pt-BR')} km/mês •
-                  Última leitura em {formatDatePtBr(odometer.lastReadingDate)}
-                </p>
-              ) : null}
-            </div>
-          </div>
-
-          {/* Botão interativo de atualização do odômetro em 1 toque */}
-          <button
-            type="button"
-            onClick={() => setOdometerModalOpen(true)}
-            disabled={!activeVehicle}
-            aria-label="Atualizar odômetro"
-            className="group flex items-center justify-between sm:justify-start gap-3 rounded-2xl bg-surface-subtle hover:bg-brand-soft/60 px-4 py-3 border border-line hover:border-brand/50 transition-colors cursor-pointer shrink-0 text-left"
-          >
-            <div className="flex items-center gap-3">
-              <Gauge className="h-5 w-5 text-brand shrink-0" />
-              <div>
-                <div className="text-[11px] font-medium text-ink-secondary">
-                  Odômetro atual
-                </div>
-                <div className="text-lg font-bold tabular-nums text-ink leading-tight">
-                  {odometer
-                    ? `${odometer.realKm.toLocaleString('pt-BR')} km`
-                    : '— km'}
-                </div>
-                {odometer?.isProjected ? (
-                  <div className="text-[11px] font-semibold text-brand tabular-nums">
-                    ~{odometer.projectedKm.toLocaleString('pt-BR')} km estimados
-                  </div>
-                ) : null}
-              </div>
-            </div>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-surface border border-line text-ink-secondary group-hover:text-brand transition-colors">
-              <Pencil className="h-3.5 w-3.5" />
-            </span>
-          </button>
-        </div>
-
-        {/* 2. Barra de Atalhos Rápidos (+ Abastecer, + Gasto, + Revisão, Copiloto) */}
-        <div className="relative mt-4 pt-4 border-t border-line grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <Button
-            variant="primary"
-            size="sm"
-            fullWidth
-            onClick={openQuickFuel}
-            leftIcon={<Fuel className="h-3.5 w-3.5" />}
-          >
-            + Abastecer
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            fullWidth
-            onClick={openQuickExpense}
-            leftIcon={<Receipt className="h-3.5 w-3.5" />}
-          >
-            + Gasto
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            fullWidth
-            onClick={() => setNewMaintenanceOpen(true)}
-            leftIcon={<Wrench className="h-3.5 w-3.5" />}
-          >
-            + Revisão
-          </Button>
-          <Link to="/copiloto" className="block">
-            <Button
-              variant="ai"
-              size="sm"
-              fullWidth
-              leftIcon={<Sparkles className="h-3.5 w-3.5" />}
-            >
-              Copiloto IA
-            </Button>
-          </Link>
-        </div>
-      </Card>
+      {/* 1 & 2. Hero Cluster Obsidiana + Mostrador SVG + Odômetro 1 toque + Atalhos */}
+      <VehicleCockpitHero
+        vehicle={activeVehicle}
+        odometer={odometer}
+        summary={summary}
+        onOpenOdometer={() => setOdometerModalOpen(true)}
+        onQuickFuel={openQuickFuel}
+        onQuickExpense={openQuickExpense}
+        onQuickMaintenance={() => setNewMaintenanceOpen(true)}
+      />
 
       {/* 3. Semáforo de saúde preventiva (clicável para filtrar Revisões) */}
-      <section aria-label="Resumo do semáforo de manutenção" className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-          Semáforo Preventivo
-        </h2>
+      <section
+        aria-label="Resumo do semáforo de manutenção"
+        className="space-y-3 revisa-enter-delay-1"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-mono-tech text-[10.5px] font-medium uppercase tracking-[0.16em] text-ink-muted">
+            Semáforo Preventivo
+          </h2>
+          <span className="font-mono-tech text-[10px] text-ink-muted">
+            {summary.total} {summary.total === 1 ? 'item monitorado' : 'itens monitorados'}
+          </span>
+        </div>
+
         <div className="grid grid-cols-3 gap-3">
-          <Link
-            to="/revisoes?filtro=overdue"
-            className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-brand"
-          >
-            <StatTile
-              label="Atrasados"
-              value={String(summary.overdue)}
-              hint="Ação imediata"
-              tone="overdue"
-            />
-          </Link>
-          <Link
-            to="/revisoes?filtro=upcoming"
-            className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-brand"
-          >
-            <StatTile
-              label="Próximos"
-              value={String(summary.upcoming)}
-              hint={`≤ ${settings.alertLeadDays}d / ${settings.alertLeadKm.toLocaleString('pt-BR')} km`}
-              tone="upcoming"
-            />
-          </Link>
-          <Link
-            to="/revisoes?filtro=ok"
-            className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-brand"
-          >
-            <StatTile
-              label="Em dia"
-              value={String(summary.ok)}
-              hint="Tudo regular"
-              tone="ok"
-            />
-          </Link>
+          {semaphoreTiles.map((tile) => (
+            <Link
+              key={tile.label}
+              to={tile.to}
+              className={`group relative overflow-hidden revisa-card rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2 transition-all duration-150 hover:-translate-y-0.5 ${tile.hoverBorder} focus-visible:outline-2 focus-visible:outline-brand`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute inset-x-0 top-0 h-[2px] ${tile.accentBar} opacity-85`}
+              />
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="font-mono-tech text-[10px] font-medium uppercase tracking-[0.12em] text-ink-muted truncate">
+                  {tile.label}
+                </span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 text-ink-muted opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all shrink-0 hidden sm:block"
+                />
+              </div>
+              <div
+                className={`font-display text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums leading-none ${tile.valueColor}`}
+              >
+                {tile.value}
+              </div>
+              <span className="font-mono-tech text-[10px] text-ink-secondary truncate">
+                {tile.hint}
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
 
       {/* 4 & 5. Central de Alertas + Resumo Financeiro do Mês */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start revisa-enter-delay-2">
         <div className="lg:col-span-7">
           <AlertsCenterCard
             items={evaluatedPlan?.items ?? []}
