@@ -1,0 +1,51 @@
+name: Revisa — Lembretes Diários (Web Push)
+
+on:
+  schedule:
+    # Todos os dias às 08:00 BRT (11:00 UTC)
+    - cron: '0 11 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Simular execução sem enviar notificações nem gravar logs'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions:
+  contents: read
+
+jobs:
+  send-daily-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'scripts/package.json'
+
+      - name: Instalar dependências do script de cron
+        run: npm --prefix scripts install --no-audit --no-fund
+
+      - name: Executar verificação e disparo de lembretes
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          OWNER_UID: ${{ secrets.OWNER_UID }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          APP_URL: ${{ secrets.APP_URL }}
+          # Opcionais: preencha apenas se quiser receber também por e-mail via Resend
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REMINDER_EMAIL_TO: ${{ secrets.REMINDER_EMAIL_TO }}
+          REMINDER_EMAIL_FROM: ${{ secrets.REMINDER_EMAIL_FROM }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: node scripts/daily-reminders.mjs

@@ -1,0 +1,503 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  ExternalLink,
+  Fuel,
+  Loader2,
+  Paperclip,
+  Pencil,
+  Plus,
+  Receipt,
+  Search,
+  Trash2,
+  TrendingUp,
+  Wallet,
+} from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { ExpenseCharts } from '../components/expenses/ExpenseCharts';
+import { ExpenseFormModal } from '../components/expenses/ExpenseFormModal';
+import {
+  EXPENSE_CATEGORIES,
+  formatCurrencyBrl,
+  formatDatePtBr,
+  getExpenseCategoryMeta,
+} from '../components/expenses/expenseMeta';
+import { Button } from '../components/ui/Button';
+import { Card, CardHeader } from '../components/ui/Card';
+import { Modal } from '../components/ui/Modal';
+import { SectionHeader } from '../components/ui/SectionHeader';
+import { StatTile } from '../components/ui/StatTile';
+import { useAuth } from '../context/AuthContext';
+import { useVehicle } from '../context/VehicleContext';
+import {
+  calculateFuelConsumptionSeries,
+  summarizeExpensesByPeriod,
+  type FinancePeriod,
+} from '../domain/financeEngine';
+import type { Expense, ExpenseCategory } from '../domain/types';
+import { deleteExpense } from '../services/firestoreRepo';
+
+const PERIODS: Array<{ key: FinancePeriod; label: string }> = [
+  { key: 'mensal', label: 'Mensal' },
+  { key: 'trimestral', label: 'Trimestral' },
+  { key: 'semestral', label: 'Semestral' },
+  { key: 'anual', label: 'Anual' },
+];
+
+export function ExpensesPage() {
+  const { user } = useAuth();
+  const { activeVehicle, expenses, odometerReadings, settings, refresh } =
+    useVehicle();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [period, setPeriod] = useState<FinancePeriod>('mensal');
+  const [categoryFilter, setCategoryFilter] = useState<ExpenseCategory | 'all'>(
+    'all',
+  );
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [formInitialCategory, setFormInitialCategory] =
+    useState<ExpenseCategory>('combustivel');
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
+  const [pageError, setPageError] = useState<string | null>(null);
+
+  // Permite abrir o modal direto via atalho da Home (?novo=combustivel ou ?novo=gasto)
+  useEffect(() => {
+    const trigger = searchParams.get('novo');
+    if (trigger === 'combustivel' || trigger === 'gasto') {
+      setEditingExpense(null);
+      setFormInitialCategory(
+        trigger === 'combustivel' ? 'combustivel' : 'manutencao',
+      );
+      setFormOpen(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete('novo');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  const summary = useMemo(
+    () => summarizeExpensesByPeriod(expenses, odometerReadings, period),
+    [expenses, odometerReadings, period],
+  );
+
+  // Mapa de km/L real por ID de lançamento (considerando todo o histórico para baseline)
+  const fuelEntryById = useMemo(() => {
+    const full = calculateFuelConsumptionSeries(expenses);
+    return new Map(full.entries.map((entry) => [entry.expenseId, entry]));
+  }, [expenses]);
+
+  const filteredExpenses = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return expenses.filter((exp) => {
+      if (exp.date < summary.startDate || exp.date > summary.endDate) {
+        return false;
+      }
+      if (categoryFilter !== 'all' && exp.category !== categoryFilter) {
+        return false;
+      }
+      if (q) {
+        const meta = getExpenseCategoryMeta(exp.category);
+        const hay =
+          `${meta.label} ${exp.description ?? ''} ${exp.date}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [expenses, summary.startDate, summary.endDate, categoryFilter, searchTerm]);
+
+  function openNewFuel() {
+    setEditingExpense(null);
+    setFormInitialCategory('combustivel');
+    setFormOpen(true);
+  }
+
+  function openNewExpense() {
+    setEditingExpense(null);
+    setFormInitialCategory('manutencao');
+    setFormOpen(true);
+  }
+
+  function openEditExpense(expense: Expense) {
+    setEditingExpense(expense);
+    setFormInitialCategory(expense.category);
+    setFormOpen(true);
+  }
+
+  async function handleConfirmDelete() {
+    if (!user?.uid || !deletingExpense) return;
+    setDeletingBusy(true);
+    setPageError(null);
+    try {
+      await deleteExpense(user.uid, deletingExpense.id);
+      setDeletingExpense(null);
+      await refresh();
+    } catch (err) {
+      setPageError(
+        err instanceof Error ? err.message : 'Erro ao excluir lançamento.',
+      );
+    } finally {
+      setDeletingBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <SectionHeader
+        eyebrow="Financeiro do Veículo"
+        title="Controle de gastos"
+        subtitle={
+          activeVehicle
+            ? `${activeVehicle.brand} ${activeVehicle.model} (${activeVehicle.year}) • Médias, consumo km/L e comprovantes no Drive.`
+            : 'Médias mensal, trimestral, semestral e anual, consumo em km/L e comprovantes.'
+        }
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={openNewFuel}
+              leftIcon={<Fuel className="h-3.5 w-3.5" />}
+            >
+              Abastecer
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={openNewExpense}
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+            >
+              Novo gasto
+            </Button>
+          </div>
+        }
+      />
+
+      {pageError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3.5 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <span>{pageError}</span>
+        </div>
+      ) : null}
+
+      {/* Seletor de período */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Período de análise de gastos"
+          className="inline-grid grid-cols-4 gap-1 rounded-xl border border-line bg-surface-subtle p-1 w-full sm:w-auto"
+        >
+          {PERIODS.map((item) => {
+            const active = period === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setPeriod(item.key)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  active
+                    ? 'bg-surface text-ink shadow-xs border border-line/70'
+                    : 'text-ink-secondary hover:text-ink'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <span className="text-xs text-ink-muted tabular-nums">
+          Janela: {formatDatePtBr(summary.startDate)} até{' '}
+          {formatDatePtBr(summary.endDate)}
+        </span>
+      </div>
+
+      {/* 4 KPIs principais */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <StatTile
+          label={`Total (${period})`}
+          value={formatCurrencyBrl(summary.totalAmount)}
+          hint={`${summary.expenseCount} ${summary.expenseCount === 1 ? 'lançamento' : 'lançamentos'}`}
+          icon={<Wallet className="h-4 w-4" />}
+        />
+        <StatTile
+          label="Média mensal"
+          value={formatCurrencyBrl(summary.monthlyAverage)}
+          hint={`Base ${summary.months} ${summary.months === 1 ? 'mês' : 'meses'}`}
+          icon={<TrendingUp className="h-4 w-4" />}
+        />
+        <StatTile
+          label="Custo por km"
+          value={
+            summary.costPerKm !== null
+              ? `${formatCurrencyBrl(summary.costPerKm)}/km`
+              : '—'
+          }
+          hint={
+            summary.distanceKmInPeriod !== null
+              ? `${summary.distanceKmInPeriod.toLocaleString('pt-BR')} km no período`
+              : 'Precisa ≥ 2 leituras no período'
+          }
+          tone="info"
+        />
+        <StatTile
+          label="Consumo médio"
+          value={
+            summary.fuel.averageKmPerLiter !== null
+              ? `${summary.fuel.averageKmPerLiter.toLocaleString('pt-BR', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })} km/L`
+              : '— km/L'
+          }
+          hint={
+            summary.fuel.latestKmPerLiter !== null
+              ? `Último: ${summary.fuel.latestKmPerLiter.toLocaleString('pt-BR', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })} km/L`
+              : 'Abastecimentos tanque cheio'
+          }
+          icon={<Fuel className="h-4 w-4" />}
+          tone="ok"
+        />
+      </div>
+
+      {/* Gráficos Recharts */}
+      <ExpenseCharts
+        monthlySeries={summary.monthlySeries}
+        byCategory={summary.byCategory}
+      />
+
+      {/* Lista filtrável de lançamentos */}
+      <Card className="space-y-4">
+        <CardHeader
+          title={`Lançamentos do período (${filteredExpenses.length})`}
+          subtitle="Clique no comprovante para abrir direto no Google Drive"
+          icon={
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface-subtle text-ink-secondary">
+              <Receipt className="h-4 w-4" />
+            </div>
+          }
+        />
+
+        {/* Filtros de categoria + busca */}
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <select
+            aria-label="Filtrar por categoria"
+            value={categoryFilter}
+            onChange={(e) =>
+              setCategoryFilter(e.target.value as ExpenseCategory | 'all')
+            }
+            className="h-9 rounded-xl border border-line bg-surface-subtle px-3 text-xs font-medium text-ink focus:outline-none focus:border-brand sm:w-52"
+          >
+            <option value="all">Todas as categorias</option>
+            {EXPENSE_CATEGORIES.map((cat) => (
+              <option key={cat.value} value={cat.value}>
+                {cat.label}
+              </option>
+            ))}
+          </select>
+
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-ink-muted" />
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Buscar por descrição, posto ou data..."
+              aria-label="Buscar lançamento"
+              className="w-full h-9 rounded-xl border border-line bg-surface-subtle pl-8 pr-3 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand"
+            />
+          </div>
+        </div>
+
+        {filteredExpenses.length > 0 ? (
+          <div className="divide-y divide-line">
+            {filteredExpenses.map((exp) => {
+              const meta = getExpenseCategoryMeta(exp.category);
+              const Icon = meta.icon;
+              const fuelCalc = fuelEntryById.get(exp.id);
+              const kmPerLiter =
+                fuelCalc?.kmPerLiter ??
+                exp.fuelDetails?.computedKmPerLiter ??
+                null;
+
+              return (
+                <div
+                  key={exp.id}
+                  className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white"
+                      style={{ backgroundColor: meta.color }}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-semibold text-ink truncate">
+                          {exp.description || meta.label}
+                        </span>
+                        <span className="rounded-md bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary border border-line/70">
+                          {meta.shortLabel}
+                        </span>
+                        {exp.fuelDetails ? (
+                          <span className="rounded-md bg-[var(--status-ok-bg)] text-[var(--status-ok-text)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums">
+                            {exp.fuelDetails.liters.toLocaleString('pt-BR')} L
+                            {kmPerLiter !== null
+                              ? ` • ${kmPerLiter.toLocaleString('pt-BR', {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                })} km/L`
+                              : exp.fuelDetails.fullTank
+                                ? ' • Tanque cheio'
+                                : ' • Parcial'}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="text-xs text-ink-secondary tabular-nums">
+                        {formatDatePtBr(exp.date)}
+                        {exp.odometerKm !== undefined
+                          ? ` • ${exp.odometerKm.toLocaleString('pt-BR')} km`
+                          : ''}
+                        {exp.fuelDetails?.pricePerLiter
+                          ? ` • ${formatCurrencyBrl(exp.fuelDetails.pricePerLiter)}/L`
+                          : ''}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5">
+                      {exp.attachments.map((att) => (
+                        <a
+                          key={att.driveFileId}
+                          href={att.webViewLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-line bg-brand-soft px-2 py-1 text-[11px] font-semibold text-brand-soft-text hover:opacity-90"
+                        >
+                          <Paperclip className="h-3 w-3" />
+                          <span>Comprovante</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      ))}
+                    </div>
+
+                    <span className="text-sm font-bold tabular-nums text-ink">
+                      {formatCurrencyBrl(exp.amount)}
+                    </span>
+
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditExpense(exp)}
+                        aria-label={`Editar gasto ${exp.description || meta.label}`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:text-ink hover:bg-surface-subtle cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingExpense(exp)}
+                        aria-label={`Excluir gasto ${exp.description || meta.label}`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:text-[var(--status-overdue-text)] hover:bg-[var(--status-overdue-bg)] cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="py-8 text-center space-y-2">
+            <p className="text-xs text-ink-secondary">
+              Nenhum lançamento encontrado para esta combinação de período e
+              filtro.
+            </p>
+            <div className="flex justify-center gap-2">
+              <Button variant="primary" size="sm" onClick={openNewFuel}>
+                Registrar primeiro abastecimento
+              </Button>
+            </div>
+          </div>
+        )}
+      </Card>
+
+      {/* Modais */}
+      {user?.uid && activeVehicle ? (
+        <>
+          <ExpenseFormModal
+            open={formOpen}
+            onClose={() => {
+              setFormOpen(false);
+              setEditingExpense(null);
+            }}
+            uid={user.uid}
+            vehicle={activeVehicle}
+            settings={settings}
+            existingExpenses={expenses}
+            editingExpense={editingExpense}
+            initialCategory={formInitialCategory}
+            onSaved={refresh}
+          />
+
+          <Modal
+            open={Boolean(deletingExpense)}
+            onClose={() => setDeletingExpense(null)}
+            title="Excluir lançamento?"
+            subtitle={
+              deletingExpense
+                ? `${deletingExpense.description || getExpenseCategoryMeta(deletingExpense.category).label} • ${formatCurrencyBrl(deletingExpense.amount)}`
+                : undefined
+            }
+            maxWidthClass="max-w-sm"
+            footer={
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setDeletingExpense(null)}
+                  disabled={deletingBusy}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={deletingBusy}
+                  onClick={() => void handleConfirmDelete()}
+                  leftIcon={
+                    deletingBusy ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : undefined
+                  }
+                >
+                  {deletingBusy ? 'Excluindo...' : 'Excluir'}
+                </Button>
+              </div>
+            }
+          >
+            <p className="text-sm text-ink-secondary">
+              Este gasto será removido do histórico financeiro e as médias do
+              período serão recalculadas.
+            </p>
+          </Modal>
+        </>
+      ) : null}
+    </div>
+  );
+}

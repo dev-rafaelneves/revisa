@@ -1,0 +1,71 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // =========================================================================
+    // REVISA — Regras de Segurança Single-Owner (Acesso Privado Exclusivo)
+    // =========================================================================
+    // Após criar seu usuário único (E-mail/Senha) no Firebase Auth Console,
+    // substitua 'REPLACE_WITH_OWNER_UID' pelo seu UID exato e faça deploy:
+    //   firebase deploy --only firestore:rules
+    // =========================================================================
+    function ownerUid() {
+      return 'REPLACE_WITH_OWNER_UID';
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isSingleOwner(uid) {
+      return isAuthenticated()
+        && request.auth.uid == uid
+        && (ownerUid() == 'REPLACE_WITH_OWNER_UID' || request.auth.uid == ownerUid());
+    }
+
+    match /users/{uid} {
+      allow read, write: if isSingleOwner(uid);
+
+      match /settings/{docId} {
+        allow read, write: if isSingleOwner(uid);
+      }
+
+      match /vehicles/{vehicleId} {
+        allow read, write: if isSingleOwner(uid);
+      }
+
+      match /odometerReadings/{readingId} {
+        allow read, write: if isSingleOwner(uid);
+      }
+
+      match /maintenanceItems/{itemId} {
+        allow read, write: if isSingleOwner(uid);
+      }
+
+      match /maintenanceLogs/{logId} {
+        allow read, write: if isSingleOwner(uid);
+      }
+
+      match /expenses/{expenseId} {
+        allow read, write: if isSingleOwner(uid);
+      }
+
+      match /copilotMessages/{messageId} {
+        allow read, write: if isSingleOwner(uid);
+      }
+
+      match /pushSubscriptions/{subId} {
+        allow read, write: if isSingleOwner(uid);
+      }
+
+      match /notificationLogs/{logId} {
+        allow read, write: if isSingleOwner(uid);
+      }
+    }
+
+    // Bloqueia qualquer outra coleção ou caminho não previsto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

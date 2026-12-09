@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="48" y1="32" x2="464" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F766E" />
+      <stop offset="55%" stop-color="#0D9488" />
+      <stop offset="100%" stop-color="#3730A3" />
+    </linearGradient>
+    <linearGradient id="ring" x1="112" y1="112" x2="400" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98" />
+      <stop offset="100%" stop-color="#CCFBF1" stop-opacity="0.88" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)" />
+  <!-- Arco de velocímetro automotivo -->
+  <path
+    d="M126 322 A148 148 0 1 1 386 322"
+    stroke="url(#ring)"
+    stroke-width="34"
+    stroke-linecap="round"
+  />
+  <!-- Ponto de destaque verde (Em dia) -->
+  <circle cx="386" cy="322" r="18" fill="#34D399" />
+  <!-- Check de revisão preventiva no centro -->
+  <path
+    d="M196 266 L240 310 L328 214"
+    stroke="#FFFFFF"
+    stroke-width="36"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Base horizontal estilizada -->
+  <rect x="176" y="366" width="160" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.28" />
+</svg>

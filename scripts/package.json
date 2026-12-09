@@ -1,0 +1,9 @@
+{
+  "name": "revisa-cron-scripts",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "firebase-admin": "^13.3.0",
+    "web-push": "^3.6.7"
+  }
+}

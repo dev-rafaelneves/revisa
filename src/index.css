@@ -1,0 +1,144 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Light Mode — Apple HIG */
+  --bg-canvas: #f2f2f7;
+  --bg-surface: #ffffff;
+  --bg-surface-subtle: #f1f5f9;
+  --bg-glass: rgba(255, 255, 255, 0.84);
+  --border-line: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  /* Paleta Automotiva + IA */
+  --brand-primary: #0f766e;
+  --brand-primary-hover: #115e59;
+  --brand-soft: #ccfbf1;
+  --brand-soft-text: #115e59;
+  --ai-accent: #4f46e5;
+  --ai-soft: #eef2ff;
+  --ai-soft-text: #3730a3;
+
+  /* Semáforo de Manutenção (WCAG AA) */
+  --status-ok-bg: #ecfdf5;
+  --status-ok-text: #047857;
+  --status-ok-dot: #10b981;
+  --status-ok-border: #a7f3d0;
+
+  --status-upcoming-bg: #fffbeb;
+  --status-upcoming-text: #b45309;
+  --status-upcoming-dot: #f59e0b;
+  --status-upcoming-border: #fde68a;
+
+  --status-overdue-bg: #fff1f2;
+  --status-overdue-text: #be123c;
+  --status-overdue-dot: #ef4444;
+  --status-overdue-border: #fecdd3;
+
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.03);
+}
+
+.dark {
+  /* Dark Mode — Slate Palette */
+  --bg-canvas: #020617;
+  --bg-surface: #0f172a;
+  --bg-surface-subtle: #1e293b;
+  --bg-glass: rgba(15, 23, 42, 0.84);
+  --border-line: #1e293b;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  /* Paleta Automotiva + IA (Dark) */
+  --brand-primary: #14b8a6;
+  --brand-primary-hover: #2dd4bf;
+  --brand-soft: rgba(20, 184, 166, 0.14);
+  --brand-soft-text: #5eead4;
+  --ai-accent: #818cf8;
+  --ai-soft: rgba(129, 140, 248, 0.14);
+  --ai-soft-text: #c7d2fe;
+
+  /* Semáforo de Manutenção (Dark) */
+  --status-ok-bg: rgba(16, 185, 129, 0.14);
+  --status-ok-text: #34d399;
+  --status-ok-dot: #10b981;
+  --status-ok-border: rgba(16, 185, 129, 0.28);
+
+  --status-upcoming-bg: rgba(245, 158, 11, 0.14);
+  --status-upcoming-text: #fbbf24;
+  --status-upcoming-dot: #f59e0b;
+  --status-upcoming-border: rgba(245, 158, 11, 0.28);
+
+  --status-overdue-bg: rgba(244, 63, 94, 0.14);
+  --status-overdue-text: #fb7185;
+  --status-overdue-dot: #f43f5e;
+  --status-overdue-border: rgba(244, 63, 94, 0.28);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-subtle: var(--bg-surface-subtle);
+  --color-line: var(--border-line);
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-brand: var(--brand-primary);
+  --color-brand-hover: var(--brand-primary-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-soft-text: var(--brand-soft-text);
+  --color-ai: var(--ai-accent);
+  --color-ai-soft: var(--ai-soft);
+  --color-ai-soft-text: var(--ai-soft-text);
+}
+
+@layer base {
+  html {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overscroll-behavior-y: none;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.revisa-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-line);
+  box-shadow: var(--shadow-card);
+}
+
+.revisa-glass {
+  background-color: var(--bg-glass);
+  backdrop-filter: saturate(180%) blur(18px);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
