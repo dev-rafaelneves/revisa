@@ -206,13 +206,14 @@ describe('Passo 9 — Copiloto Mecânico com IA (Texto + Fotos Contextualizados)
 
     renderCopilot();
 
-    // Contexto visível e aviso de segurança presentes
+    // Foco direto no chat (sem faixa de contexto nem aviso de segurança ocupando espaço)
+    expect(await screen.findByText(/como posso ajudar/i)).toBeInTheDocument();
     expect(
-      await screen.findByText(/Honda Civic Touring \(2022\)/i),
-    ).toBeInTheDocument();
+      screen.queryByText(/contexto enviado automaticamente/i),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByText(/aviso de segurança mecânica/i),
-    ).toBeInTheDocument();
+      screen.queryByText(/aviso de segurança mecânica/i),
+    ).not.toBeInTheDocument();
 
     // Clica no chip contextualizado sobre o item atrasado
     const overdueChip = screen.getByRole('button', {

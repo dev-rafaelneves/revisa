@@ -10,12 +10,10 @@ import {
 import {
   AlertCircle,
   Camera,
-  CarFront,
   ImagePlus,
   KeyRound,
   Loader2,
   Send,
-  ShieldAlert,
   Sparkles,
   Trash2,
   X,
@@ -34,7 +32,6 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Modal } from '../components/ui/Modal';
 import { SectionHeader } from '../components/ui/SectionHeader';
-import { StatusBadge } from '../components/ui/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { useVehicle } from '../context/VehicleContext';
 import { evaluateMaintenancePlan } from '../domain/maintenanceEngine';
@@ -47,7 +44,6 @@ import {
 } from '../services/firestoreRepo';
 import {
   askMechanicalCopilot,
-  getActiveGeminiModel,
   getLocalGeminiApiKey,
 } from '../services/geminiService';
 
@@ -86,9 +82,6 @@ export function CopilotPage() {
   const [error, setError] = useState<string | null>(null);
   const [clearModalOpen, setClearModalOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
-  const [lastModelUsed, setLastModelUsed] = useState<string | null>(
-    settings.preferredGeminiModel ?? null,
-  );
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -143,12 +136,6 @@ export function CopilotPage() {
         const list = await listCopilotMessages(user.uid, activeVehicle.id);
         if (!active) return;
         setMessages(list);
-        const lastAssistant = [...list]
-          .reverse()
-          .find((m) => m.role === 'assistant' && m.modelUsed);
-        if (lastAssistant?.modelUsed) {
-          setLastModelUsed(lastAssistant.modelUsed);
-        }
       } catch (err) {
         if (!active) return;
         setError(
@@ -254,7 +241,6 @@ export function CopilotPage() {
         modelUsed: reply.model,
       });
 
-      setLastModelUsed(reply.model);
       setMessages((prev) => [...prev, savedAssistantMsg]);
     } catch (err) {
       setError(
@@ -297,22 +283,13 @@ export function CopilotPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <SectionHeader
-        eyebrow="Inteligência Artificial"
-        title="Copiloto mecânico"
-        subtitle="Tire dúvidas sobre o seu carro em linguagem simples ou envie fotos do painel, pneus e orçamentos."
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge
-              tone={hasApiKey ? 'ok' : 'upcoming'}
-              label={
-                hasApiKey
-                  ? `Gemini • ${lastModelUsed ?? getActiveGeminiModel()}`
-                  : 'Chave Gemini pendente'
-              }
-            />
-            {messages.length > 0 ? (
+    <div className="flex flex-col gap-4 h-[calc(100dvh-11.5rem)] md:h-[calc(100dvh-4rem)] min-h-[480px]">
+      <div className="shrink-0">
+        <SectionHeader
+          eyebrow="Inteligência Artificial"
+          title="Copiloto mecânico"
+          action={
+            messages.length > 0 ? (
               <Button
                 variant="ghost"
                 size="sm"
@@ -321,71 +298,14 @@ export function CopilotPage() {
               >
                 Limpar
               </Button>
-            ) : null}
-          </div>
-        }
-      />
-
-      {/* Faixa Cockpit Obsidiana de contexto do carro injetado automaticamente */}
-      {activeVehicle && odometer && evaluatedPlan ? (
-        <section
-          aria-label="Contexto do veículo enviado à IA"
-          className="relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[var(--cockpit-bg)] text-slate-100 px-4 py-3.5 shadow-[0_18px_44px_-22px_rgba(9,11,14,0.55)] revisa-enter"
-        >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 revisa-hairline-grid opacity-65"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(460px circle at 10% 15%, rgba(59, 130, 246, 0.16), transparent 58%), radial-gradient(420px circle at 92% 85%, rgba(16, 185, 129, 0.12), transparent 60%)',
-            }}
-          />
-
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-blue-400/25 bg-blue-500/15 text-blue-300">
-                <CarFront className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="font-display text-xs sm:text-sm font-semibold text-white truncate">
-                  {activeVehicle.brand} {activeVehicle.model} (
-                  {activeVehicle.year})
-                </div>
-                <div className="font-mono-tech text-[10.5px] text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-                  <span>
-                    {odometer.projectedKm.toLocaleString('pt-BR')} km
-                    {odometer.isProjected ? ' (est.)' : ''}
-                  </span>
-                  <span aria-hidden="true">•</span>
-                  <span
-                    className={
-                      evaluatedPlan.summary.overdue > 0
-                        ? 'text-rose-300'
-                        : 'text-slate-300'
-                    }
-                  >
-                    {evaluatedPlan.summary.overdue} atrasado(s),{' '}
-                    {evaluatedPlan.summary.upcoming} próximo(s)
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/25 bg-blue-500/10 px-2.5 py-1 font-mono-tech text-[10px] uppercase tracking-[0.12em] text-blue-200 shrink-0">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Contexto enviado automaticamente
-            </span>
-          </div>
-        </section>
-      ) : null}
+            ) : undefined
+          }
+        />
+      </div>
 
       {/* Aviso quando chave Gemini não está configurada */}
       {!hasApiKey ? (
-        <Card className="border-[var(--status-upcoming-border)] bg-[var(--status-upcoming-bg)]">
+        <Card className="shrink-0 border-[var(--status-upcoming-border)] bg-[var(--status-upcoming-bg)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <KeyRound className="h-4 w-4 text-[var(--status-upcoming-text)] shrink-0 mt-0.5" />
@@ -404,13 +324,13 @@ export function CopilotPage() {
         </Card>
       ) : null}
 
-      {/* Área principal de conversa */}
+      {/* Área principal de conversa em tela cheia */}
       <Card
         elevated
         padded={false}
-        className="overflow-hidden flex flex-col revisa-enter-delay-1"
+        className="flex-1 min-h-0 overflow-hidden flex flex-col revisa-enter"
       >
-        <div className="p-4 sm:p-6 space-y-4 min-h-[360px] max-h-[58dvh] overflow-y-auto">
+        <div className="flex-1 min-h-0 p-4 sm:p-6 space-y-4 overflow-y-auto">
           {loadingHistory ? (
             <div className="py-12 flex flex-col items-center justify-center gap-2.5 text-xs text-ink-secondary">
               <Loader2 className="h-5 w-5 animate-spin text-ai" />
@@ -647,18 +567,6 @@ export function CopilotPage() {
           </div>
         </form>
       </Card>
-
-      {/* Aviso permanente de segurança mecânica */}
-      <div className="rounded-xl border border-line bg-surface/80 px-4 py-3 flex items-start gap-2.5 text-[11px] text-ink-secondary revisa-enter-delay-2">
-        <ShieldAlert className="h-4 w-4 text-[var(--status-upcoming-dot)] shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          <strong className="text-ink">Aviso de segurança mecânica:</strong> o
-          Copiloto com IA oferece orientação educativa para ajudar no dia a dia,
-          mas não substitui avaliação presencial. Em casos de freios, direção,
-          superaquecimento, luz vermelha piscando ou vazamentos, pare em local
-          seguro e procure um mecânico qualificado.
-        </p>
-      </div>
 
       {/* Modal de confirmação para limpar histórico */}
       <Modal
