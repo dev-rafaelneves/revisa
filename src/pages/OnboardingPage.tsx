@@ -18,9 +18,12 @@ import {
   Wrench,
 } from 'lucide-react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { OnboardingCockpitSidebar } from '../components/onboarding/OnboardingCockpitSidebar';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
+import { Input } from '../components/ui/Input';
+import { Select } from '../components/ui/Select';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { useAuth } from '../context/AuthContext';
@@ -543,162 +546,183 @@ export function OnboardingPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink pb-10">
-      {/* Cabeçalho fixo do Onboarding */}
-      <header className="sticky top-0 z-20 revisa-glass border-b border-line">
-        <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <BrandLogo size={30} />
-            <div className="min-w-0">
-              <div className="text-sm font-bold tracking-tight text-ink leading-tight">
-                Configurar seu carro
+    <div className="min-h-dvh bg-canvas text-ink grid grid-cols-1 lg:grid-cols-[380px_1fr] xl:grid-cols-[420px_1fr]">
+      {/* Painel Esquerdo (Desktop): Configurador Cockpit Precision ao vivo */}
+      <OnboardingCockpitSidebar
+        step={step}
+        brandName={brandName}
+        modelName={modelName}
+        yearValue={yearValue}
+        fuelType={fuelType}
+        transmission={transmission}
+        plate={plate}
+        nickname={nickname}
+        fipeCode={fipeDetail?.fipeCode}
+        odometerInput={odometerInput}
+        monthlyKmInput={monthlyKmInput}
+        selectedPlanCount={selectedCount}
+        planOrigin={planOrigin}
+      />
+
+      {/* Área Principal do Configurador */}
+      <div className="relative flex flex-col min-w-0 pb-12">
+        {/* Grade arquitetural sutil no fundo */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed lg:absolute inset-0 revisa-canvas-grid opacity-35 [mask-image:radial-gradient(ellipse_at_top,black_15%,transparent_80%)]"
+        />
+
+        {/* Cabeçalho fixo do Onboarding */}
+        <header className="sticky top-0 z-20 revisa-glass border-b border-line">
+          <div className="max-w-2xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="lg:hidden">
+                <BrandLogo size={32} />
               </div>
-              <div className="text-[11px] text-ink-secondary leading-tight">
-                Passo {step} de 3 • leva menos de 2 minutos
+              <div className="min-w-0">
+                <div className="font-display text-sm sm:text-[15px] font-bold tracking-tight text-ink leading-tight">
+                  Configurar seu carro
+                </div>
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-ink-muted leading-tight mt-0.5">
+                  Passo 0{step} de 03 • menos de 2 min
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2">
-            {activeVehicle ? (
+            <div className="flex items-center gap-2">
+              {activeVehicle ? (
+                <Link
+                  to="/"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 h-9 text-xs font-medium text-ink-secondary hover:text-ink hover:border-line-strong transition-colors"
+                >
+                  <Home className="h-3.5 w-3.5" />
+                  <span>Voltar ao Início</span>
+                </Link>
+              ) : null}
               <Link
-                to="/"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 h-9 text-xs font-medium text-ink-secondary hover:text-ink transition-colors"
+                to="/ajustes"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 h-9 text-xs font-medium text-ink-secondary hover:text-ink hover:border-line-strong transition-colors"
               >
-                <Home className="h-3.5 w-3.5" />
-                <span>Voltar ao Início</span>
+                <Settings className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Ajustes</span>
               </Link>
-            ) : null}
-            <Link
-              to="/ajustes"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 h-9 text-xs font-medium text-ink-secondary hover:text-ink transition-colors"
-            >
-              <Settings className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Ajustes</span>
-            </Link>
-            <ThemeToggle variant="icon" />
+              <ThemeToggle variant="icon" />
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="max-w-2xl mx-auto px-4 pt-6 space-y-5">
-        {/* Barra visual de progresso dos 3 passos */}
-        <ol
-          aria-label="Etapas do cadastro"
-          className="grid grid-cols-3 gap-2"
-        >
-          {STEP_META.map((item) => {
-            const done = step > item.step;
-            const current = step === item.step;
-            return (
-              <li
-                key={item.step}
-                className={`rounded-xl border px-3 py-2 flex items-center gap-2 text-xs transition-colors ${
-                  current
-                    ? 'border-brand bg-brand-soft text-brand-soft-text font-semibold'
-                    : done
-                      ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-text)] font-medium'
-                      : 'border-line bg-surface text-ink-muted'
-                }`}
-              >
-                <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                    done
-                      ? 'bg-[var(--status-ok-dot)] text-white'
-                      : current
-                        ? 'bg-brand text-white'
-                        : 'bg-surface-subtle text-ink-muted'
+        <main className="relative z-10 w-full max-w-2xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-5">
+          {/* Barra visual de progresso dos 3 passos (compacta no mobile e referência clara) */}
+          <ol
+            aria-label="Etapas do cadastro"
+            className="grid grid-cols-3 gap-2 revisa-enter"
+          >
+            {STEP_META.map((item) => {
+              const done = step > item.step;
+              const current = step === item.step;
+              return (
+                <li
+                  key={item.step}
+                  className={`rounded-xl border px-3 py-2.5 flex items-center gap-2.5 text-xs transition-all ${
+                    current
+                      ? 'border-brand/60 bg-surface text-ink font-semibold shadow-xs'
+                      : done
+                        ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-text)] font-medium'
+                        : 'border-line bg-surface/60 text-ink-muted'
                   }`}
                 >
-                  {done ? <Check className="h-3 w-3" /> : item.step}
-                </span>
-                <span className="truncate">{item.short}</span>
-              </li>
-            );
-          })}
-        </ol>
+                  <span
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md font-mono-tech text-[10px] font-semibold ${
+                      done
+                        ? 'bg-[var(--status-ok-dot)] text-white'
+                        : current
+                          ? 'bg-action text-action-ink'
+                          : 'bg-surface-subtle text-ink-muted'
+                    }`}
+                  >
+                    {done ? <Check className="h-3 w-3" /> : `0${item.step}`}
+                  </span>
+                  <span className="truncate">{item.short}</span>
+                </li>
+              );
+            })}
+          </ol>
 
-        {stepError ? (
-          <div
-            role="alert"
-            className="rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3.5 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2.5"
-          >
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>{stepError}</span>
-          </div>
-        ) : null}
+          {stepError ? (
+            <div
+              role="alert"
+              className="rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3.5 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2.5"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{stepError}</span>
+            </div>
+          ) : null}
 
-        {/* ================================================================ */}
-        {/* PASSO 1: SELEÇÃO DO VEÍCULO (FIPE OU MANUAL)                      */}
-        {/* ================================================================ */}
-        {step === 1 ? (
-          <Card className="space-y-5">
-            <CardHeader
-              title="Qual é o seu carro?"
-              subtitle="Use a Tabela FIPE gratuita para preencher marca, modelo, ano, combustível e câmbio automaticamente."
-              icon={
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                  <CarFront className="h-5 w-5" />
-                </div>
-              }
-              action={
-                <button
-                  type="button"
-                  onClick={() => {
-                    setManualEntryMode((prev) => !prev);
-                    setStepError(null);
-                  }}
-                  className="text-xs font-semibold text-brand hover:underline cursor-pointer"
-                >
-                  {manualEntryMode ? 'Usar Tabela FIPE' : 'Preencher manual'}
-                </button>
-              }
-            />
-
-            {fipeError && !manualEntryMode ? (
-              <div className="rounded-xl border border-[var(--status-upcoming-border)] bg-[var(--status-upcoming-bg)] p-3 text-xs text-[var(--status-upcoming-text)] flex items-center justify-between gap-2">
-                <span>{fipeError}</span>
-                <button
-                  type="button"
-                  onClick={() => setManualEntryMode(true)}
-                  className="font-semibold underline shrink-0 cursor-pointer"
-                >
-                  Preencher manual
-                </button>
-              </div>
-            ) : null}
-
-            {!manualEntryMode ? (
-              <div className="space-y-4">
-                {/* Marca FIPE */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label
-                      htmlFor="fipe-brand"
-                      className="text-xs font-semibold text-ink-secondary"
-                    >
-                      Marca (FIPE)
-                    </label>
-                    {brands.length > 15 ? (
-                      <div className="relative w-44">
-                        <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-ink-muted" />
-                        <input
-                          type="search"
-                          value={brandSearch}
-                          onChange={(e) => setBrandSearch(e.target.value)}
-                          placeholder="Filtrar marca..."
-                          aria-label="Filtrar marca FIPE"
-                          className="w-full h-7 rounded-lg border border-line bg-surface-subtle pl-7 pr-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand"
-                        />
-                      </div>
-                    ) : null}
+          {/* ================================================================ */}
+          {/* PASSO 1: SELEÇÃO DO VEÍCULO (FIPE OU MANUAL)                      */}
+          {/* ================================================================ */}
+          {step === 1 ? (
+            <Card elevated className="p-5 sm:p-7 space-y-6 revisa-enter-delay-1">
+              <CardHeader
+                eyebrow="Etapa 01 // Identificação"
+                title="Qual é o seu carro?"
+                subtitle="Use a Tabela FIPE gratuita para preencher marca, modelo, ano, combustível e câmbio automaticamente."
+                icon={
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface-subtle text-brand">
+                    <CarFront className="h-5 w-5" />
                   </div>
-                  <select
+                }
+                action={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualEntryMode((prev) => !prev);
+                      setStepError(null);
+                    }}
+                    className="inline-flex items-center rounded-lg border border-line bg-surface-subtle px-2.5 py-1.5 font-mono-tech text-[11px] font-medium text-ink-secondary hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
+                  >
+                    {manualEntryMode ? 'Usar Tabela FIPE' : 'Preencher manual'}
+                  </button>
+                }
+              />
+
+              {fipeError && !manualEntryMode ? (
+                <div className="rounded-xl border border-[var(--status-upcoming-border)] bg-[var(--status-upcoming-bg)] p-3.5 text-xs text-[var(--status-upcoming-text)] flex items-center justify-between gap-2">
+                  <span>{fipeError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setManualEntryMode(true)}
+                    className="font-semibold underline shrink-0 cursor-pointer"
+                  >
+                    Preencher manual
+                  </button>
+                </div>
+              ) : null}
+
+              {!manualEntryMode ? (
+                <div className="space-y-4">
+                  {/* Marca FIPE */}
+                  <Select
                     id="fipe-brand"
+                    label="Marca (FIPE)"
                     value={selectedBrandId}
                     disabled={loadingBrands}
                     onChange={(e) => void handleSelectBrand(e.target.value)}
-                    className="w-full h-11 rounded-xl border border-line bg-surface-subtle px-3 text-sm text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                    rightHeaderSlot={
+                      brands.length > 15 ? (
+                        <div className="relative w-44">
+                          <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-ink-muted" />
+                          <input
+                            type="search"
+                            value={brandSearch}
+                            onChange={(e) => setBrandSearch(e.target.value)}
+                            placeholder="Filtrar marca..."
+                            aria-label="Filtrar marca FIPE"
+                            className="w-full h-7 rounded-lg border border-line bg-surface-subtle pl-7 pr-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand"
+                          />
+                        </div>
+                      ) : null
+                    }
                   >
                     <option value="">
                       {loadingBrands
@@ -710,38 +734,30 @@ export function OnboardingPage() {
                         {b.nome}
                       </option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
 
-                {/* Modelo FIPE */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label
-                      htmlFor="fipe-model"
-                      className="text-xs font-semibold text-ink-secondary"
-                    >
-                      Modelo (FIPE)
-                    </label>
-                    {models.length > 15 ? (
-                      <div className="relative w-44">
-                        <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-ink-muted" />
-                        <input
-                          type="search"
-                          value={modelSearch}
-                          onChange={(e) => setModelSearch(e.target.value)}
-                          placeholder="Filtrar modelo..."
-                          aria-label="Filtrar modelo FIPE"
-                          className="w-full h-7 rounded-lg border border-line bg-surface-subtle pl-7 pr-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand"
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                  <select
+                  {/* Modelo FIPE */}
+                  <Select
                     id="fipe-model"
+                    label="Modelo (FIPE)"
                     value={selectedModelId}
                     disabled={!selectedBrandId || loadingModels}
                     onChange={(e) => void handleSelectModel(e.target.value)}
-                    className="w-full h-11 rounded-xl border border-line bg-surface-subtle px-3 text-sm text-ink disabled:opacity-60 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                    rightHeaderSlot={
+                      models.length > 15 ? (
+                        <div className="relative w-44">
+                          <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-ink-muted" />
+                          <input
+                            type="search"
+                            value={modelSearch}
+                            onChange={(e) => setModelSearch(e.target.value)}
+                            placeholder="Filtrar modelo..."
+                            aria-label="Filtrar modelo FIPE"
+                            className="w-full h-7 rounded-lg border border-line bg-surface-subtle pl-7 pr-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand"
+                          />
+                        </div>
+                      ) : null
+                    }
                   >
                     <option value="">
                       {loadingModels
@@ -755,23 +771,15 @@ export function OnboardingPage() {
                         {m.nome}
                       </option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
 
-                {/* Ano / Combustível FIPE */}
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="fipe-year"
-                    className="block text-xs font-semibold text-ink-secondary"
-                  >
-                    Ano / Combustível (FIPE)
-                  </label>
-                  <select
+                  {/* Ano / Combustível FIPE */}
+                  <Select
                     id="fipe-year"
+                    label="Ano / Combustível (FIPE)"
                     value={selectedYearId}
                     disabled={!selectedModelId || loadingYears}
                     onChange={(e) => void handleSelectYear(e.target.value)}
-                    className="w-full h-11 rounded-xl border border-line bg-surface-subtle px-3 text-sm text-ink disabled:opacity-60 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
                   >
                     <option value="">
                       {loadingYears
@@ -785,124 +793,88 @@ export function OnboardingPage() {
                         {y.nome}
                       </option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
 
-                {loadingDetail ? (
-                  <div className="flex items-center gap-2 text-xs text-ink-secondary">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
-                    <span>Consultando ficha técnica FIPE...</span>
-                  </div>
-                ) : fipeDetail ? (
-                  <div className="rounded-xl border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] p-3.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="space-y-0.5">
-                      <div className="text-xs font-bold text-[var(--status-ok-text)]">
-                        {fipeDetail.brand} {fipeDetail.model} ({fipeDetail.year})
-                      </div>
-                      <div className="text-[11px] text-ink-secondary">
-                        Código FIPE: {fipeDetail.fipeCode} • Ref.:{' '}
-                        {fipeDetail.referenceMonth}
-                      </div>
+                  {loadingDetail ? (
+                    <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-subtle/60 px-3.5 py-2.5 text-xs text-ink-secondary">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
+                      <span>Consultando ficha técnica FIPE...</span>
                     </div>
-                    {fipeDetail.priceFormatted ? (
-                      <span className="rounded-lg bg-surface px-2.5 py-1 text-xs font-bold tabular-nums text-ink border border-line">
-                        {fipeDetail.priceFormatted}
-                      </span>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="manual-brand"
-                    className="block text-xs font-semibold text-ink-secondary"
-                  >
-                    Marca
-                  </label>
-                  <input
+                  ) : fipeDetail ? (
+                    <div className="rounded-xl border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[var(--status-ok-text)]">
+                          Ficha FIPE validada
+                        </div>
+                        <div className="font-display text-sm font-bold text-ink">
+                          {fipeDetail.brand} {fipeDetail.model} ({fipeDetail.year})
+                        </div>
+                        <div className="font-mono-tech text-[11px] text-ink-secondary">
+                          Código FIPE: {fipeDetail.fipeCode} • Ref.:{' '}
+                          {fipeDetail.referenceMonth}
+                        </div>
+                      </div>
+                      {fipeDetail.priceFormatted ? (
+                        <span className="rounded-xl bg-surface px-3 py-1.5 font-mono-tech text-xs font-semibold text-ink border border-line shadow-xs">
+                          {fipeDetail.priceFormatted}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  <Input
                     id="manual-brand"
+                    label="Marca"
                     type="text"
                     value={brandName}
                     onChange={(e) => setBrandName(e.target.value)}
                     placeholder="Ex: Toyota"
-                    className="w-full h-11 rounded-xl border border-line bg-surface-subtle px-3 text-sm text-ink focus:outline-none focus:border-brand"
                   />
-                </div>
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="manual-model"
-                    className="block text-xs font-semibold text-ink-secondary"
-                  >
-                    Modelo
-                  </label>
-                  <input
+                  <Input
                     id="manual-model"
+                    label="Modelo"
                     type="text"
                     value={modelName}
                     onChange={(e) => setModelName(e.target.value)}
                     placeholder="Ex: Corolla XEi 2.0"
-                    className="w-full h-11 rounded-xl border border-line bg-surface-subtle px-3 text-sm text-ink focus:outline-none focus:border-brand"
                   />
-                </div>
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="manual-year"
-                    className="block text-xs font-semibold text-ink-secondary"
-                  >
-                    Ano modelo
-                  </label>
-                  <input
+                  <Input
                     id="manual-year"
+                    label="Ano modelo"
                     type="number"
                     min={1950}
                     max={new Date().getFullYear() + 2}
                     value={yearValue}
                     onChange={(e) => setYearValue(e.target.value)}
-                    className="w-full h-11 rounded-xl border border-line bg-surface-subtle px-3 text-sm tabular-nums text-ink focus:outline-none focus:border-brand"
+                    className="font-mono-tech"
                   />
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Combustível, Câmbio e opcionais */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-line">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="vehicle-fuel"
-                  className="block text-xs font-semibold text-ink-secondary"
-                >
-                  Combustível
-                </label>
-                <select
+              {/* Combustível, Câmbio e opcionais */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-5 border-t border-line">
+                <Select
                   id="vehicle-fuel"
+                  label="Combustível"
                   value={fuelType}
                   onChange={(e) => setFuelType(e.target.value as FuelType)}
-                  className="w-full h-10 rounded-xl border border-line bg-surface-subtle px-3 text-sm text-ink focus:outline-none focus:border-brand"
                 >
                   {FUEL_TYPE_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
                     </option>
                   ))}
-                </select>
-              </div>
+                </Select>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="vehicle-transmission"
-                  className="block text-xs font-semibold text-ink-secondary"
-                >
-                  Câmbio (opcional)
-                </label>
-                <select
+                <Select
                   id="vehicle-transmission"
+                  label="Câmbio (opcional)"
                   value={transmission}
                   onChange={(e) =>
                     setTransmission(e.target.value as TransmissionType | '')
                   }
-                  className="w-full h-10 rounded-xl border border-line bg-surface-subtle px-3 text-sm text-ink focus:outline-none focus:border-brand"
                 >
                   <option value="">Não informado</option>
                   {TRANSMISSION_OPTIONS.map((opt) => (
@@ -910,83 +882,62 @@ export function OnboardingPage() {
                       {opt.label}
                     </option>
                   ))}
-                </select>
-              </div>
+                </Select>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="vehicle-nickname"
-                  className="block text-xs font-semibold text-ink-secondary"
-                >
-                  Apelido (opcional)
-                </label>
-                <input
+                <Input
                   id="vehicle-nickname"
+                  label="Apelido (opcional)"
                   type="text"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   placeholder="Ex: Carro da família"
-                  className="w-full h-10 rounded-xl border border-line bg-surface-subtle px-3 text-sm text-ink focus:outline-none focus:border-brand"
                 />
-              </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="vehicle-plate"
-                  className="block text-xs font-semibold text-ink-secondary"
-                >
-                  Placa (opcional)
-                </label>
-                <input
+                <Input
                   id="vehicle-plate"
+                  label="Placa (opcional)"
                   type="text"
                   maxLength={8}
                   value={plate}
                   onChange={(e) => setPlate(e.target.value.toUpperCase())}
                   placeholder="ABC1D23"
-                  className="w-full h-10 rounded-xl border border-line bg-surface-subtle px-3 text-sm font-mono uppercase text-ink focus:outline-none focus:border-brand"
+                  className="font-mono-tech uppercase tracking-wider"
                 />
               </div>
-            </div>
 
-            <div className="flex justify-end pt-2">
-              <Button
-                variant="primary"
-                size="lg"
-                onClick={handleNextFromStep1}
-                leftIcon={<ArrowRight className="h-4 w-4" />}
-              >
-                Continuar para Odômetro
-              </Button>
-            </div>
-          </Card>
-        ) : null}
-
-        {/* ================================================================ */}
-        {/* PASSO 2: ODÔMETRO, USO MENSAL E DOCUMENTOS FIXOS                 */}
-        {/* ================================================================ */}
-        {step === 2 ? (
-          <Card className="space-y-5">
-            <CardHeader
-              title="Quilometragem e vencimentos fixos"
-              subtitle={`${brandName} ${modelName} (${yearValue}) • Usamos esses dados para projetar alertas antecipados.`}
-              icon={
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                  <Gauge className="h-5 w-5" />
-                </div>
-              }
-            />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="current-odometer"
-                  className="block text-xs font-semibold text-ink-secondary"
+              <div className="flex justify-end pt-2 border-t border-line">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={handleNextFromStep1}
+                  rightIcon={<ArrowRight aria-hidden="true" className="h-4 w-4" />}
                 >
-                  Odômetro atual (km) *
-                </label>
-                <input
+                  Continuar para Odômetro
+                </Button>
+              </div>
+            </Card>
+          ) : null}
+
+          {/* ================================================================ */}
+          {/* PASSO 2: ODÔMETRO, USO MENSAL E DOCUMENTOS FIXOS                 */}
+          {/* ================================================================ */}
+          {step === 2 ? (
+            <Card elevated className="p-5 sm:p-7 space-y-6 revisa-enter-delay-1">
+              <CardHeader
+                eyebrow="Etapa 02 // Telemetria & Prazos"
+                title="Quilometragem e vencimentos fixos"
+                subtitle={`${brandName} ${modelName} (${yearValue}) • Usamos esses dados para projetar alertas antecipados.`}
+                icon={
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface-subtle text-brand">
+                    <Gauge className="h-5 w-5" />
+                  </div>
+                }
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
                   id="current-odometer"
+                  label="Odômetro atual (km) *"
                   type="number"
                   inputMode="numeric"
                   min={0}
@@ -996,19 +947,12 @@ export function OnboardingPage() {
                     setStepError(null);
                   }}
                   placeholder="Ex: 45000"
-                  className="w-full h-11 rounded-xl border border-line bg-surface-subtle px-3.5 text-base font-semibold tabular-nums text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                  className="font-mono-tech text-base font-semibold"
                 />
-              </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="monthly-km"
-                  className="block text-xs font-semibold text-ink-secondary"
-                >
-                  Média estimada (km/mês) *
-                </label>
-                <input
+                <Input
                   id="monthly-km"
+                  label="Média estimada (km/mês) *"
                   type="number"
                   inputMode="numeric"
                   min={1}
@@ -1017,348 +961,331 @@ export function OnboardingPage() {
                     setMonthlyKmInput(e.target.value);
                     setStepError(null);
                   }}
-                  className="w-full h-11 rounded-xl border border-line bg-surface-subtle px-3.5 text-base font-semibold tabular-nums text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                  className="font-mono-tech text-base font-semibold"
                 />
               </div>
-            </div>
 
-            <div className="flex flex-wrap gap-2">
-              {MONTHLY_KM_PRESETS.map((preset) => {
-                const active = Number(monthlyKmInput) === preset.km;
-                return (
-                  <button
-                    key={preset.km}
-                    type="button"
-                    onClick={() => setMonthlyKmInput(String(preset.km))}
-                    className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                      active
-                        ? 'border-brand bg-brand-soft text-brand-soft-text font-semibold'
-                        : 'border-line bg-surface-subtle text-ink-secondary hover:text-ink'
-                    }`}
-                  >
-                    <span className="tabular-nums font-semibold">
-                      {preset.label}
-                    </span>{' '}
-                    <span className="opacity-75">• {preset.hint}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Vencimentos fixos */}
-            <div className="pt-4 border-t border-line space-y-3">
-              <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-brand" />
-                <div>
-                  <h3 className="text-sm font-semibold text-ink">
-                    Vencimentos fixos (opcional)
-                  </h3>
-                  <p className="text-xs text-ink-secondary">
-                    Informe as datas se souber agora — se deixar em branco, o
-                    Revisa cria lembretes padrão editáveis depois.
-                  </p>
+              <div className="space-y-2">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+                  Perfis rápidos de rodagem mensal
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {MONTHLY_KM_PRESETS.map((preset) => {
+                    const active = Number(monthlyKmInput) === preset.km;
+                    return (
+                      <button
+                        key={preset.km}
+                        type="button"
+                        onClick={() => setMonthlyKmInput(String(preset.km))}
+                        className={`rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
+                          active
+                            ? 'border-brand bg-brand-soft text-brand-soft-text shadow-xs'
+                            : 'border-line bg-surface-subtle/70 text-ink-secondary hover:border-line-strong hover:text-ink'
+                        }`}
+                      >
+                        <div className="font-mono-tech text-xs font-semibold">
+                          {preset.label}
+                        </div>
+                        <div className="text-[11px] opacity-80 mt-0.5 truncate">
+                          {preset.hint}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label
-                    htmlFor="doc-seguro"
-                    className="block text-xs font-semibold text-ink-secondary"
-                  >
-                    Vencimento do Seguro
-                  </label>
-                  <input
+              {/* Vencimentos fixos */}
+              <div className="pt-5 border-t border-line space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-subtle text-brand">
+                    <Calendar className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-display text-sm font-semibold text-ink">
+                      Vencimentos fixos (opcional)
+                    </h3>
+                    <p className="text-xs text-ink-secondary mt-0.5 leading-relaxed">
+                      Informe as datas se souber agora — se deixar em branco, o
+                      Revisa cria lembretes padrão editáveis depois.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Input
                     id="doc-seguro"
+                    label="Vencimento do Seguro"
                     type="date"
                     value={docSeguro}
                     onChange={(e) => setDocSeguro(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-line bg-surface-subtle px-3 text-sm tabular-nums text-ink focus:outline-none focus:border-brand"
+                    className="font-mono-tech"
                   />
-                </div>
-                <div className="space-y-1">
-                  <label
-                    htmlFor="doc-ipva"
-                    className="block text-xs font-semibold text-ink-secondary"
-                  >
-                    Vencimento do IPVA
-                  </label>
-                  <input
+                  <Input
                     id="doc-ipva"
+                    label="Vencimento do IPVA"
                     type="date"
                     value={docIpva}
                     onChange={(e) => setDocIpva(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-line bg-surface-subtle px-3 text-sm tabular-nums text-ink focus:outline-none focus:border-brand"
+                    className="font-mono-tech"
                   />
-                </div>
-                <div className="space-y-1">
-                  <label
-                    htmlFor="doc-licenciamento"
-                    className="block text-xs font-semibold text-ink-secondary"
-                  >
-                    Licenciamento anual (CRLV)
-                  </label>
-                  <input
+                  <Input
                     id="doc-licenciamento"
+                    label="Licenciamento anual (CRLV)"
                     type="date"
                     value={docLicenciamento}
                     onChange={(e) => setDocLicenciamento(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-line bg-surface-subtle px-3 text-sm tabular-nums text-ink focus:outline-none focus:border-brand"
+                    className="font-mono-tech"
                   />
-                </div>
-                <div className="space-y-1">
-                  <label
-                    htmlFor="doc-cnh"
-                    className="block text-xs font-semibold text-ink-secondary"
-                  >
-                    Validade da CNH
-                  </label>
-                  <input
+                  <Input
                     id="doc-cnh"
+                    label="Validade da CNH"
                     type="date"
                     value={docCnh}
                     onChange={(e) => setDocCnh(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-line bg-surface-subtle px-3 text-sm tabular-nums text-ink focus:outline-none focus:border-brand"
+                    className="font-mono-tech"
                   />
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-center justify-between gap-3 pt-2">
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setStepError(null);
-                  setStep(1);
-                }}
-                leftIcon={<ArrowLeft className="h-4 w-4" />}
-              >
-                Voltar
-              </Button>
-              <Button
-                variant="primary"
-                size="lg"
-                onClick={handleNextFromStep2}
-                leftIcon={<ArrowRight className="h-4 w-4" />}
-              >
-                Montar Plano de Revisões
-              </Button>
-            </div>
-          </Card>
-        ) : null}
+              <div className="flex items-center justify-between gap-3 pt-4 border-t border-line">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setStepError(null);
+                    setStep(1);
+                  }}
+                  leftIcon={<ArrowLeft aria-hidden="true" className="h-4 w-4" />}
+                >
+                  Voltar
+                </Button>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={handleNextFromStep2}
+                  rightIcon={<ArrowRight aria-hidden="true" className="h-4 w-4" />}
+                >
+                  Montar Plano de Revisões
+                </Button>
+              </div>
+            </Card>
+          ) : null}
 
-        {/* ================================================================ */}
-        {/* PASSO 3: GERAÇÃO DO PLANO (IA GEMINI / PDF / TEMPLATE CURADO)     */}
-        {/* ================================================================ */}
-        {step === 3 ? (
-          <div className="space-y-4">
-            <Card className="space-y-4">
-              <CardHeader
-                title="Personalizar plano com IA (opcional)"
-                subtitle="O Gemini cria um plano específico para o seu modelo ou extrai os prazos direto do PDF do manual."
-                icon={
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ai-soft text-ai">
-                    <Sparkles className="h-5 w-5" />
-                  </div>
-                }
-                action={
-                  planOrigin ? (
-                    <StatusBadge
-                      tone={planOrigin === 'template' ? 'info' : 'ok'}
-                      label={
-                        planOrigin === 'ai_pdf'
-                          ? 'IA + Manual PDF'
-                          : planOrigin === 'ai_fipe'
-                            ? 'IA FIPE'
-                            : 'Plano Curado'
-                      }
-                    />
-                  ) : null
-                }
-              />
+          {/* ================================================================ */}
+          {/* PASSO 3: GERAÇÃO DO PLANO (IA GEMINI / PDF / TEMPLATE CURADO)     */}
+          {/* ================================================================ */}
+          {step === 3 ? (
+            <div className="space-y-5 revisa-enter-delay-1">
+              <Card elevated className="p-5 sm:p-6 space-y-5">
+                <CardHeader
+                  eyebrow="Etapa 03 // Inteligência Preventiva"
+                  title="Personalizar plano com IA (opcional)"
+                  subtitle="O Gemini cria um plano específico para o seu modelo ou extrai os prazos direto do PDF do manual."
+                  icon={
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-ai-soft text-ai">
+                      <Sparkles className="h-5 w-5" />
+                    </div>
+                  }
+                  action={
+                    planOrigin ? (
+                      <StatusBadge
+                        tone={planOrigin === 'template' ? 'info' : 'ok'}
+                        label={
+                          planOrigin === 'ai_pdf'
+                            ? 'IA + Manual PDF'
+                            : planOrigin === 'ai_fipe'
+                              ? 'IA FIPE'
+                              : 'Plano Curado'
+                        }
+                      />
+                    ) : null
+                  }
+                />
 
-              {!effectiveSavedGeminiKey ? (
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="onboarding-gemini-key"
-                    className="block text-xs font-semibold text-ink-secondary"
-                  >
-                    Chave da API Google Gemini (opcional — se não tiver agora,
-                    use o plano curado abaixo)
-                  </label>
-                  <input
+                {!effectiveSavedGeminiKey ? (
+                  <Input
                     id="onboarding-gemini-key"
+                    label="Chave da API Google Gemini (opcional — se não tiver agora, use o plano curado abaixo)"
                     type="password"
                     autoComplete="off"
                     value={inlineGeminiKey}
                     onChange={(e) => setInlineGeminiKey(e.target.value)}
                     placeholder="Cole sua chave (AIzaSy...)"
-                    className="w-full h-10 rounded-xl border border-line bg-surface-subtle px-3 font-mono text-xs text-ink placeholder:font-sans focus:outline-none focus:border-ai"
+                    className="font-mono-tech text-xs"
                   />
-                </div>
-              ) : null}
+                ) : null}
 
-              {/* Upload opcional do PDF do Manual */}
-              <div className="rounded-xl border border-dashed border-line bg-surface-subtle p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <FileUp className="h-4 w-4 text-ai shrink-0 mt-0.5" />
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-ink truncate">
-                      {manualPdfFile
-                        ? manualPdfFile.name
-                        : 'Anexar PDF do manual do proprietário (opcional)'}
+                {/* Upload opcional do PDF do Manual */}
+                <div className="rounded-xl border border-dashed border-line-strong bg-surface-subtle/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ai">
+                      <FileUp className="h-4 w-4" />
                     </div>
-                    <p className="text-[11px] text-ink-secondary">
-                      Até 15 MB • A IA extrai os intervalos oficiais do seu
-                      manual.
-                    </p>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-ink truncate">
+                        {manualPdfFile
+                          ? manualPdfFile.name
+                          : 'Anexar PDF do manual do proprietário (opcional)'}
+                      </div>
+                      <p className="text-[11px] text-ink-secondary mt-0.5">
+                        Até 15 MB • A IA extrai os intervalos oficiais do seu
+                        manual.
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <label className="inline-flex items-center justify-center h-9 px-3 rounded-xl border border-line bg-surface text-xs font-semibold text-ink hover:bg-canvas cursor-pointer shrink-0">
-                  <span>{manualPdfFile ? 'Trocar PDF' : 'Escolher PDF'}</span>
-                  <input
-                    type="file"
-                    accept="application/pdf"
-                    onChange={handleManualPdfChange}
-                    className="sr-only"
-                  />
-                </label>
-              </div>
-
-              <div className="flex flex-wrap gap-2.5">
-                <Button
-                  variant="ai"
-                  size="sm"
-                  disabled={generatingPlan || savingAll}
-                  onClick={() => void handleGenerateWithAI()}
-                  leftIcon={
-                    generatingPlan ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Sparkles className="h-3.5 w-3.5" />
-                    )
-                  }
-                >
-                  {generatingPlan
-                    ? 'Consultando Gemini...'
-                    : manualPdfFile
-                      ? 'Extrair do Manual PDF com IA'
-                      : 'Gerar plano com Gemini IA'}
-                </Button>
-
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={generatingPlan || savingAll}
-                  onClick={handleUseCuratedTemplate}
-                  leftIcon={<Wrench className="h-3.5 w-3.5" />}
-                >
-                  Usar plano curado padrão
-                </Button>
-              </div>
-
-              {planModelUsed ? (
-                <div className="flex items-center gap-1.5 text-[11px] text-[var(--status-ok-text)] font-medium">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>Plano gerado pelo modelo {planModelUsed}</span>
-                </div>
-              ) : null}
-            </Card>
-
-            {/* Preview selecionável do cronograma */}
-            <Card className="space-y-3">
-              <CardHeader
-                title={`Cronograma pronto (${selectedCount} de ${draftPlan.length} selecionados)`}
-                subtitle="Desmarque qualquer item que não queira acompanhar agora — tudo poderá ser editado depois."
-                icon={
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                    <ShieldCheck className="h-4 w-4" />
-                  </div>
-                }
-              />
-
-              <div className="divide-y divide-line max-h-80 overflow-y-auto pr-1">
-                {draftPlan.map((entry) => (
-                  <label
-                    key={entry.draftId}
-                    className="py-2.5 flex items-start gap-3 cursor-pointer hover:bg-surface-subtle/60 rounded-lg px-1.5 transition-colors"
-                  >
+                  <label className="inline-flex items-center justify-center h-9 px-3.5 rounded-xl border border-line bg-surface text-xs font-semibold text-ink hover:border-line-strong hover:bg-surface-elevated transition-colors cursor-pointer shrink-0">
+                    <span>{manualPdfFile ? 'Trocar PDF' : 'Escolher PDF'}</span>
                     <input
-                      type="checkbox"
-                      checked={entry.selected}
-                      onChange={() => toggleDraftItem(entry.draftId)}
-                      className="mt-1 h-4 w-4 rounded border-line accent-[var(--brand-primary)] cursor-pointer"
+                      type="file"
+                      accept="application/pdf"
+                      onChange={handleManualPdfChange}
+                      className="sr-only"
                     />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-semibold text-ink">
-                          {entry.item.title}
-                        </span>
-                        {entry.item.kind === 'document' ? (
-                          <StatusBadge
-                            tone="upcoming"
-                            label="Documento"
-                            showDot={false}
-                          />
-                        ) : null}
-                      </div>
-                      <div className="text-xs text-ink-secondary tabular-nums mt-0.5">
-                        {entry.item.intervalKm
-                          ? `A cada ${entry.item.intervalKm.toLocaleString('pt-BR')} km`
-                          : null}
-                        {entry.item.intervalKm && entry.item.intervalMonths
-                          ? ' ou '
-                          : null}
-                        {entry.item.intervalMonths
-                          ? `${entry.item.intervalMonths} meses`
-                          : null}
-                        {entry.item.nextDueKm
-                          ? ` • Próx.: ${entry.item.nextDueKm.toLocaleString('pt-BR')} km`
-                          : null}
-                        {entry.item.nextDueDate
-                          ? ` • ${entry.item.nextDueDate}`
-                          : null}
-                      </div>
-                    </div>
                   </label>
-                ))}
-              </div>
+                </div>
 
-              <div className="flex items-center justify-between gap-3 pt-3 border-t border-line">
-                <Button
-                  variant="secondary"
-                  disabled={savingAll}
-                  onClick={() => {
-                    setStepError(null);
-                    setStep(2);
-                  }}
-                  leftIcon={<ArrowLeft className="h-4 w-4" />}
-                >
-                  Voltar
-                </Button>
+                <div className="flex flex-wrap gap-2.5">
+                  <Button
+                    variant="ai"
+                    size="md"
+                    disabled={generatingPlan || savingAll}
+                    onClick={() => void handleGenerateWithAI()}
+                    leftIcon={
+                      generatingPlan ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-4 w-4" />
+                      )
+                    }
+                  >
+                    {generatingPlan
+                      ? 'Consultando Gemini...'
+                      : manualPdfFile
+                        ? 'Extrair do Manual PDF com IA'
+                        : 'Gerar plano com Gemini IA'}
+                  </Button>
 
-                <Button
-                  variant="primary"
-                  size="lg"
-                  disabled={savingAll || generatingPlan || selectedCount === 0}
-                  onClick={() => void handleCompleteOnboarding()}
-                  leftIcon={
-                    savingAll ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Check className="h-4 w-4" />
-                    )
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    disabled={generatingPlan || savingAll}
+                    onClick={handleUseCuratedTemplate}
+                    leftIcon={<Wrench className="h-4 w-4" />}
+                  >
+                    Usar plano curado padrão
+                  </Button>
+                </div>
+
+                {planModelUsed ? (
+                  <div className="inline-flex items-center gap-2 rounded-lg border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-3 py-1.5 font-mono-tech text-[11px] text-[var(--status-ok-text)]">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <span>Plano gerado pelo modelo {planModelUsed}</span>
+                  </div>
+                ) : null}
+              </Card>
+
+              {/* Preview selecionável do cronograma */}
+              <Card elevated className="p-5 sm:p-6 space-y-4">
+                <CardHeader
+                  eyebrow="Cronograma Preventivo"
+                  title={`Cronograma pronto (${selectedCount} de ${draftPlan.length} selecionados)`}
+                  subtitle="Desmarque qualquer item que não queira acompanhar agora — tudo poderá ser editado depois."
+                  icon={
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface-subtle text-brand">
+                      <ShieldCheck className="h-5 w-5" />
+                    </div>
                   }
-                >
-                  {savingAll
-                    ? 'Salvando no Firestore...'
-                    : 'Concluir e entrar no Revisa'}
-                </Button>
-              </div>
-            </Card>
-          </div>
-        ) : null}
-      </main>
+                />
+
+                <div className="divide-y divide-line max-h-88 overflow-y-auto pr-1 rounded-xl border border-line bg-surface-subtle/35">
+                  {draftPlan.map((entry) => (
+                    <label
+                      key={entry.draftId}
+                      className={`py-3 px-3.5 flex items-start gap-3 cursor-pointer transition-colors ${
+                        entry.selected
+                          ? 'hover:bg-surface-subtle/70'
+                          : 'opacity-55 hover:opacity-80'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={entry.selected}
+                        onChange={() => toggleDraftItem(entry.draftId)}
+                        className="mt-1 h-4 w-4 rounded border-line accent-[var(--brand-primary)] cursor-pointer"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-ink">
+                            {entry.item.title}
+                          </span>
+                          {entry.item.kind === 'document' ? (
+                            <StatusBadge
+                              tone="upcoming"
+                              label="Documento"
+                              showDot={false}
+                            />
+                          ) : null}
+                        </div>
+                        <div className="font-mono-tech text-[11px] text-ink-secondary mt-1">
+                          {entry.item.intervalKm
+                            ? `A cada ${entry.item.intervalKm.toLocaleString('pt-BR')} km`
+                            : null}
+                          {entry.item.intervalKm && entry.item.intervalMonths
+                            ? ' ou '
+                            : null}
+                          {entry.item.intervalMonths
+                            ? `${entry.item.intervalMonths} meses`
+                            : null}
+                          {entry.item.nextDueKm
+                            ? ` • Próx.: ${entry.item.nextDueKm.toLocaleString('pt-BR')} km`
+                            : null}
+                          {entry.item.nextDueDate
+                            ? ` • ${entry.item.nextDueDate}`
+                            : null}
+                        </div>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between gap-3 pt-4 border-t border-line">
+                  <Button
+                    variant="secondary"
+                    disabled={savingAll}
+                    onClick={() => {
+                      setStepError(null);
+                      setStep(2);
+                    }}
+                    leftIcon={<ArrowLeft aria-hidden="true" className="h-4 w-4" />}
+                  >
+                    Voltar
+                  </Button>
+
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    disabled={
+                      savingAll || generatingPlan || selectedCount === 0
+                    }
+                    onClick={() => void handleCompleteOnboarding()}
+                    leftIcon={
+                      savingAll ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Check aria-hidden="true" className="h-4 w-4" />
+                      )
+                    }
+                  >
+                    {savingAll
+                      ? 'Salvando no Firestore...'
+                      : 'Concluir e entrar no Revisa'}
+                  </Button>
+                </div>
+              </Card>
+            </div>
+          ) : null}
+        </main>
+      </div>
     </div>
   );
 }
