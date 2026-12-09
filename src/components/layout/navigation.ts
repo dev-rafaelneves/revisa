@@ -9,6 +9,7 @@ import {
 
 export interface NavTab {
   id: 'home' | 'maintenance' | 'expenses' | 'copilot' | 'settings';
+  code: string;
   path: string;
   label: string;
   shortLabel: string;
@@ -20,6 +21,7 @@ export interface NavTab {
 export const NAV_TABS: NavTab[] = [
   {
     id: 'home',
+    code: '01',
     path: '/',
     label: 'Início',
     shortLabel: 'Início',
@@ -28,6 +30,7 @@ export const NAV_TABS: NavTab[] = [
   },
   {
     id: 'maintenance',
+    code: '02',
     path: '/revisoes',
     label: 'Revisões',
     shortLabel: 'Revisões',
@@ -36,6 +39,7 @@ export const NAV_TABS: NavTab[] = [
   },
   {
     id: 'expenses',
+    code: '03',
     path: '/gastos',
     label: 'Gastos',
     shortLabel: 'Gastos',
@@ -44,6 +48,7 @@ export const NAV_TABS: NavTab[] = [
   },
   {
     id: 'copilot',
+    code: '04',
     path: '/copiloto',
     label: 'Copiloto IA',
     shortLabel: 'Copiloto',
@@ -53,6 +58,7 @@ export const NAV_TABS: NavTab[] = [
   },
   {
     id: 'settings',
+    code: '05',
     path: '/ajustes',
     label: 'Ajustes',
     shortLabel: 'Ajustes',

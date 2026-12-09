@@ -4,6 +4,7 @@ import type { ThemePreference } from '../../context/theme';
 
 interface ThemeToggleProps {
   variant?: 'icon' | 'segmented';
+  surface?: 'default' | 'cockpit';
   className?: string;
 }
 
@@ -19,6 +20,7 @@ const OPTIONS: Array<{
 
 export function ThemeToggle({
   variant = 'icon',
+  surface = 'default',
   className = '',
 }: ThemeToggleProps) {
   const { preference, resolvedTheme, setPreference, toggleLightDark } =
@@ -45,11 +47,17 @@ export function ThemeToggle({
     );
   }
 
+  const isCockpit = surface === 'cockpit';
+
   return (
     <div
       role="radiogroup"
       aria-label="Preferência de tema"
-      className={`grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface-subtle p-1 ${className}`}
+      className={`grid grid-cols-3 gap-1 rounded-xl border p-1 ${
+        isCockpit
+          ? 'border-white/[0.08] bg-white/[0.03]'
+          : 'border-line bg-surface-subtle'
+      } ${className}`}
     >
       {OPTIONS.map(({ value, label, icon: Icon }) => {
         const active = preference === value;
@@ -60,10 +68,14 @@ export function ThemeToggle({
             role="radio"
             aria-checked={active}
             onClick={() => setPreference(value)}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
-              active
-                ? 'bg-surface text-ink shadow-xs border border-line'
-                : 'text-ink-secondary hover:text-ink'
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+              isCockpit
+                ? active
+                  ? 'bg-white/[0.12] text-white border border-white/[0.12] shadow-xs'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                : active
+                  ? 'bg-surface text-ink shadow-xs border border-line'
+                  : 'text-ink-secondary hover:text-ink border border-transparent'
             }`}
           >
             <Icon className="h-3.5 w-3.5 shrink-0" />

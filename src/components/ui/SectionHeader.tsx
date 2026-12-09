@@ -15,13 +15,14 @@ export function SectionHeader({
 }: SectionHeaderProps) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div className="space-y-0.5">
+      <div className="space-y-1">
         {eyebrow ? (
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-brand">
-            {eyebrow}
+          <p className="inline-flex items-center gap-2 font-mono-tech text-[10.5px] font-medium uppercase tracking-[0.16em] text-brand">
+            <span aria-hidden="true" className="h-px w-4 bg-brand/70" />
+            <span>{eyebrow}</span>
           </p>
         ) : null}
-        <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-ink">
+        <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-[-0.025em] text-ink leading-tight">
           {title}
         </h1>
         {subtitle ? (
