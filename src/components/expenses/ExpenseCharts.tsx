@@ -38,21 +38,38 @@ export function ExpenseCharts({
   const hasCategoryData = byCategory.length > 0;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+    <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 revisa-enter-delay-1">
       {/* Evolução Mensal (Barras empilhadas) */}
-      <Card className="lg:col-span-3 flex flex-col">
+      <Card elevated className="lg:col-span-3 flex flex-col">
         <CardHeader
+          eyebrow="Fluxo Mensal"
           title="Evolução mensal"
           subtitle="Combustível, manutenção e demais despesas no período"
           icon={
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-brand">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface-subtle text-brand">
               <BarChart3 className="h-4 w-4" />
             </div>
           }
         />
 
+        {/* Legenda técnica compacta */}
+        <div className="mt-3 flex flex-wrap items-center gap-4 font-mono-tech text-[10px] uppercase tracking-[0.12em] text-ink-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-xs bg-emerald-500" />
+            Combustível
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-xs bg-blue-500" />
+            Manutenção
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-xs bg-amber-500" />
+            Outros/Fixos
+          </span>
+        </div>
+
         {hasAnyMonthlyData ? (
-          <div className="mt-4 h-60 w-full min-w-0">
+          <div className="mt-3 h-60 w-full min-w-0">
             <ResponsiveContainer
               width="100%"
               height="100%"
@@ -70,16 +87,24 @@ export function ExpenseCharts({
                 />
                 <XAxis
                   dataKey="label"
-                  tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
+                  tick={{
+                    fill: 'var(--text-secondary)',
+                    fontSize: 11,
+                    fontFamily: 'var(--font-mono)',
+                  }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   tickFormatter={formatAxisCurrency}
-                  tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
+                  tick={{
+                    fill: 'var(--text-secondary)',
+                    fontSize: 10.5,
+                    fontFamily: 'var(--font-mono)',
+                  }}
                   axisLine={false}
                   tickLine={false}
-                  width={60}
+                  width={62}
                 />
                 <Tooltip
                   formatter={(value: unknown, name: unknown) => [
@@ -88,9 +113,10 @@ export function ExpenseCharts({
                   ]}
                   contentStyle={{
                     backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-line)',
+                    borderColor: 'var(--border-strong)',
                     borderRadius: '12px',
                     fontSize: '12px',
+                    fontFamily: 'var(--font-mono)',
                     color: 'var(--text-primary)',
                   }}
                 />
@@ -98,40 +124,41 @@ export function ExpenseCharts({
                   dataKey="fuel"
                   name="Combustível"
                   stackId="a"
-                  fill="#0F766E"
+                  fill="#10B981"
                   radius={[0, 0, 0, 0]}
                 />
                 <Bar
                   dataKey="maintenance"
                   name="Manutenção"
                   stackId="a"
-                  fill="#4F46E5"
+                  fill="#3B82F6"
                   radius={[0, 0, 0, 0]}
                 />
                 <Bar
                   dataKey="other"
                   name="Outros/Fixos"
                   stackId="a"
-                  fill="#D97706"
+                  fill="#F59E0B"
                   radius={[6, 6, 0, 0]}
                 />
               </BarChart>
             </ResponsiveContainer>
           </div>
         ) : (
-          <div className="mt-4 h-48 flex items-center justify-center rounded-xl border border-dashed border-line text-xs text-ink-muted">
+          <div className="mt-4 h-48 flex items-center justify-center rounded-xl border border-dashed border-line-strong text-xs text-ink-muted">
             Sem despesas lançadas nesta janela para gerar o gráfico.
           </div>
         )}
       </Card>
 
       {/* Distribuição por Categoria (Donut + Legenda) */}
-      <Card className="lg:col-span-2 flex flex-col">
+      <Card elevated className="lg:col-span-2 flex flex-col">
         <CardHeader
+          eyebrow="Composição"
           title="Por categoria"
           subtitle="Participação de cada tipo de gasto"
           icon={
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-ai-soft text-ai">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-ai-soft text-ai">
               <PieChartIcon className="h-4 w-4" />
             </div>
           }
@@ -155,9 +182,9 @@ export function ExpenseCharts({
                     }))}
                     dataKey="total"
                     nameKey="name"
-                    innerRadius={42}
+                    innerRadius={44}
                     outerRadius={68}
-                    paddingAngle={2}
+                    paddingAngle={2.5}
                     stroke="none"
                   >
                     {byCategory.map((item) => (
@@ -174,9 +201,10 @@ export function ExpenseCharts({
                     ]}
                     contentStyle={{
                       backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--border-line)',
+                      borderColor: 'var(--border-strong)',
                       borderRadius: '12px',
                       fontSize: '12px',
+                      fontFamily: 'var(--font-mono)',
                       color: 'var(--text-primary)',
                     }}
                   />
@@ -184,13 +212,13 @@ export function ExpenseCharts({
               </ResponsiveContainer>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="divide-y divide-line rounded-xl border border-line bg-surface-subtle/40 px-3">
               {byCategory.slice(0, 5).map((item) => {
                 const meta = getExpenseCategoryMeta(item.category);
                 return (
                   <div
                     key={item.category}
-                    className="flex items-center justify-between gap-2 text-xs"
+                    className="py-2 flex items-center justify-between gap-2 text-xs"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
@@ -201,9 +229,9 @@ export function ExpenseCharts({
                         {meta.label}
                       </span>
                     </div>
-                    <div className="shrink-0 tabular-nums font-semibold text-ink">
+                    <div className="shrink-0 font-mono-tech text-[11px] font-semibold text-ink">
                       {formatCurrencyBrl(item.total)}{' '}
-                      <span className="text-[11px] font-normal text-ink-muted">
+                      <span className="font-normal text-ink-muted">
                         ({item.percentage.toFixed(0)}%)
                       </span>
                     </div>
@@ -213,7 +241,7 @@ export function ExpenseCharts({
             </div>
           </div>
         ) : (
-          <div className="mt-4 h-48 flex items-center justify-center rounded-xl border border-dashed border-line text-xs text-ink-muted">
+          <div className="mt-4 h-48 flex items-center justify-center rounded-xl border border-dashed border-line-strong text-xs text-ink-muted">
             Lance um gasto ou abastecimento para ver a divisão por categoria.
           </div>
         )}

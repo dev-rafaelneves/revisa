@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  ChevronDown,
   ExternalLink,
   Fuel,
+  Gauge,
   Loader2,
   Paperclip,
   Pencil,
@@ -26,7 +28,6 @@ import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { Modal } from '../components/ui/Modal';
 import { SectionHeader } from '../components/ui/SectionHeader';
-import { StatTile } from '../components/ui/StatTile';
 import { useAuth } from '../context/AuthContext';
 import { useVehicle } from '../context/VehicleContext';
 import {
@@ -186,90 +187,135 @@ export function ExpensesPage() {
         </div>
       ) : null}
 
-      {/* Seletor de período */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Painel Cockpit Obsidiana Financeiro: Seletor de Período + 4 KPIs Calibrados */}
+      <section
+        aria-label="Painel financeiro do período"
+        className="relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[var(--cockpit-bg)] text-slate-100 p-5 sm:p-6 space-y-5 shadow-[0_24px_56px_-22px_rgba(9,11,14,0.55)] dark:shadow-[0_26px_64px_-22px_rgba(0,0,0,0.85)] revisa-enter"
+      >
         <div
-          role="tablist"
-          aria-label="Período de análise de gastos"
-          className="inline-grid grid-cols-4 gap-1 rounded-xl border border-line bg-surface-subtle p-1 w-full sm:w-auto"
-        >
-          {PERIODS.map((item) => {
-            const active = period === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setPeriod(item.key)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                  active
-                    ? 'bg-surface text-ink shadow-xs border border-line/70'
-                    : 'text-ink-secondary hover:text-ink'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 revisa-hairline-grid opacity-70"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 revisa-cockpit-glow"
+        />
+
+        {/* Barra superior: Seletor de período + Janela de datas */}
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="tablist"
+            aria-label="Período de análise de gastos"
+            className="inline-grid grid-cols-4 gap-1 rounded-xl border border-white/[0.09] bg-white/[0.04] p-1 w-full sm:w-auto"
+          >
+            {PERIODS.map((item) => {
+              const active = period === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setPeriod(item.key)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                    active
+                      ? 'bg-white text-slate-950 shadow-xs'
+                      : 'text-slate-400 hover:text-slate-100'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 font-mono-tech text-[10.5px] text-slate-300">
+            Janela: {formatDatePtBr(summary.startDate)} até{' '}
+            {formatDatePtBr(summary.endDate)}
+          </span>
         </div>
 
-        <span className="text-xs text-ink-muted tabular-nums">
-          Janela: {formatDatePtBr(summary.startDate)} até{' '}
-          {formatDatePtBr(summary.endDate)}
-        </span>
-      </div>
+        {/* Grade de 4 KPIs em Telemetria Escura */}
+        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-xl border border-white/[0.08] bg-white/[0.04] p-3.5 sm:p-4 space-y-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-slate-400">
+                Total ({period})
+              </span>
+              <Wallet className="h-3.5 w-3.5 text-slate-400" />
+            </div>
+            <div className="font-display text-xl sm:text-2xl font-bold tabular-nums text-white leading-tight">
+              {formatCurrencyBrl(summary.totalAmount)}
+            </div>
+            <div className="font-mono-tech text-[10.5px] text-slate-400">
+              {summary.expenseCount}{' '}
+              {summary.expenseCount === 1 ? 'lançamento' : 'lançamentos'}
+            </div>
+          </div>
 
-      {/* 4 KPIs principais */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatTile
-          label={`Total (${period})`}
-          value={formatCurrencyBrl(summary.totalAmount)}
-          hint={`${summary.expenseCount} ${summary.expenseCount === 1 ? 'lançamento' : 'lançamentos'}`}
-          icon={<Wallet className="h-4 w-4" />}
-        />
-        <StatTile
-          label="Média mensal"
-          value={formatCurrencyBrl(summary.monthlyAverage)}
-          hint={`Base ${summary.months} ${summary.months === 1 ? 'mês' : 'meses'}`}
-          icon={<TrendingUp className="h-4 w-4" />}
-        />
-        <StatTile
-          label="Custo por km"
-          value={
-            summary.costPerKm !== null
-              ? `${formatCurrencyBrl(summary.costPerKm)}/km`
-              : '—'
-          }
-          hint={
-            summary.distanceKmInPeriod !== null
-              ? `${summary.distanceKmInPeriod.toLocaleString('pt-BR')} km no período`
-              : 'Precisa ≥ 2 leituras no período'
-          }
-          tone="info"
-        />
-        <StatTile
-          label="Consumo médio"
-          value={
-            summary.fuel.averageKmPerLiter !== null
-              ? `${summary.fuel.averageKmPerLiter.toLocaleString('pt-BR', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })} km/L`
-              : '— km/L'
-          }
-          hint={
-            summary.fuel.latestKmPerLiter !== null
-              ? `Último: ${summary.fuel.latestKmPerLiter.toLocaleString('pt-BR', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })} km/L`
-              : 'Abastecimentos tanque cheio'
-          }
-          icon={<Fuel className="h-4 w-4" />}
-          tone="ok"
-        />
-      </div>
+          <div className="rounded-xl border border-white/[0.08] bg-white/[0.04] p-3.5 sm:p-4 space-y-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-slate-400">
+                Média mensal
+              </span>
+              <TrendingUp className="h-3.5 w-3.5 text-slate-400" />
+            </div>
+            <div className="font-display text-xl sm:text-2xl font-bold tabular-nums text-white leading-tight">
+              {formatCurrencyBrl(summary.monthlyAverage)}
+            </div>
+            <div className="font-mono-tech text-[10.5px] text-slate-400">
+              Base {summary.months} {summary.months === 1 ? 'mês' : 'meses'}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-white/[0.08] bg-white/[0.04] p-3.5 sm:p-4 space-y-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-slate-400">
+                Custo por km
+              </span>
+              <Gauge className="h-3.5 w-3.5 text-blue-400" />
+            </div>
+            <div className="font-display text-xl sm:text-2xl font-bold tabular-nums text-blue-300 leading-tight">
+              {summary.costPerKm !== null
+                ? `${formatCurrencyBrl(summary.costPerKm)}/km`
+                : '—'}
+            </div>
+            <div className="font-mono-tech text-[10.5px] text-slate-400">
+              {summary.distanceKmInPeriod !== null
+                ? `${summary.distanceKmInPeriod.toLocaleString('pt-BR')} km no período`
+                : 'Precisa ≥ 2 leituras no período'}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.07] p-3.5 sm:p-4 space-y-1.5 shadow-[inset_0_1px_0_rgba(16,185,129,0.12)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-emerald-300/80">
+                Consumo médio
+              </span>
+              <Fuel className="h-3.5 w-3.5 text-emerald-400" />
+            </div>
+            <div className="font-display text-xl sm:text-2xl font-bold tabular-nums text-emerald-300 leading-tight">
+              {summary.fuel.averageKmPerLiter !== null
+                ? `${summary.fuel.averageKmPerLiter.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })} km/L`
+                : '— km/L'}
+            </div>
+            <div className="font-mono-tech text-[10.5px] text-emerald-200/75">
+              {summary.fuel.latestKmPerLiter !== null
+                ? `Último: ${summary.fuel.latestKmPerLiter.toLocaleString(
+                    'pt-BR',
+                    {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    },
+                  )} km/L`
+                : 'Abastecimentos tanque cheio'}
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Gráficos Recharts */}
       <ExpenseCharts
@@ -278,12 +324,13 @@ export function ExpensesPage() {
       />
 
       {/* Lista filtrável de lançamentos */}
-      <Card className="space-y-4">
+      <Card elevated className="space-y-4 revisa-enter-delay-2">
         <CardHeader
+          eyebrow="Extrato do Veículo"
           title={`Lançamentos do período (${filteredExpenses.length})`}
           subtitle="Clique no comprovante para abrir direto no Google Drive"
           icon={
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface-subtle text-ink-secondary">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface-subtle text-brand">
               <Receipt className="h-4 w-4" />
             </div>
           }
@@ -291,37 +338,43 @@ export function ExpensesPage() {
 
         {/* Filtros de categoria + busca */}
         <div className="flex flex-col sm:flex-row gap-2.5">
-          <select
-            aria-label="Filtrar por categoria"
-            value={categoryFilter}
-            onChange={(e) =>
-              setCategoryFilter(e.target.value as ExpenseCategory | 'all')
-            }
-            className="h-9 rounded-xl border border-line bg-surface-subtle px-3 text-xs font-medium text-ink focus:outline-none focus:border-brand sm:w-52"
-          >
-            <option value="all">Todas as categorias</option>
-            {EXPENSE_CATEGORIES.map((cat) => (
-              <option key={cat.value} value={cat.value}>
-                {cat.label}
-              </option>
-            ))}
-          </select>
+          <div className="relative sm:w-56 group">
+            <select
+              aria-label="Filtrar por categoria"
+              value={categoryFilter}
+              onChange={(e) =>
+                setCategoryFilter(e.target.value as ExpenseCategory | 'all')
+              }
+              className="w-full h-10 appearance-none rounded-xl border border-line bg-surface-subtle/80 pl-3.5 pr-9 text-xs font-medium text-ink focus:outline-none focus:bg-surface focus:border-brand focus:ring-2 focus:ring-brand/15 transition-all"
+            >
+              <option value="all">Todas as categorias</option>
+              {EXPENSE_CATEGORIES.map((cat) => (
+                <option key={cat.value} value={cat.value}>
+                  {cat.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted group-focus-within:text-brand transition-colors"
+            />
+          </div>
 
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-ink-muted" />
+          <div className="relative flex-1 group">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted group-focus-within:text-brand transition-colors" />
             <input
               type="search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar por descrição, posto ou data..."
               aria-label="Buscar lançamento"
-              className="w-full h-9 rounded-xl border border-line bg-surface-subtle pl-8 pr-3 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand"
+              className="w-full h-10 rounded-xl border border-line bg-surface-subtle/80 pl-9 pr-3 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:bg-surface focus:border-brand focus:ring-2 focus:ring-brand/15 transition-all"
             />
           </div>
         </div>
 
         {filteredExpenses.length > 0 ? (
-          <div className="divide-y divide-line">
+          <div className="divide-y divide-line rounded-xl border border-line bg-surface-subtle/35">
             {filteredExpenses.map((exp) => {
               const meta = getExpenseCategoryMeta(exp.category);
               const Icon = meta.icon;
@@ -334,25 +387,25 @@ export function ExpensesPage() {
               return (
                 <div
                   key={exp.id}
-                  className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-surface-subtle/65 transition-colors"
                 >
                   <div className="flex items-start gap-3 min-w-0">
                     <div
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
                       style={{ backgroundColor: meta.color }}
                     >
                       <Icon className="h-4 w-4" />
                     </div>
-                    <div className="min-w-0 space-y-0.5">
+                    <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-semibold text-ink truncate">
+                        <span className="font-display text-sm font-semibold text-ink truncate">
                           {exp.description || meta.label}
                         </span>
-                        <span className="rounded-md bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary border border-line/70">
+                        <span className="rounded-md bg-surface px-2 py-0.5 font-mono-tech text-[10px] uppercase tracking-[0.06em] text-ink-secondary border border-line">
                           {meta.shortLabel}
                         </span>
                         {exp.fuelDetails ? (
-                          <span className="rounded-md bg-[var(--status-ok-bg)] text-[var(--status-ok-text)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums">
+                          <span className="rounded-md border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-text)] px-2 py-0.5 font-mono-tech text-[10px] font-semibold">
                             {exp.fuelDetails.liters.toLocaleString('pt-BR')} L
                             {kmPerLiter !== null
                               ? ` • ${kmPerLiter.toLocaleString('pt-BR', {
@@ -366,7 +419,7 @@ export function ExpensesPage() {
                         ) : null}
                       </div>
 
-                      <div className="text-xs text-ink-secondary tabular-nums">
+                      <div className="font-mono-tech text-[11px] text-ink-secondary">
                         {formatDatePtBr(exp.date)}
                         {exp.odometerKm !== undefined
                           ? ` • ${exp.odometerKm.toLocaleString('pt-BR')} km`
@@ -378,7 +431,7 @@ export function ExpensesPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 shrink-0">
                     <div className="flex items-center gap-1.5">
                       {exp.attachments.map((att) => (
                         <a
@@ -386,7 +439,7 @@ export function ExpensesPage() {
                           href={att.webViewLink}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border border-line bg-brand-soft px-2 py-1 text-[11px] font-semibold text-brand-soft-text hover:opacity-90"
+                          className="inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1 font-mono-tech text-[10.5px] font-semibold text-brand-soft-text hover:opacity-90 transition-opacity"
                         >
                           <Paperclip className="h-3 w-3" />
                           <span>Comprovante</span>
@@ -395,16 +448,16 @@ export function ExpensesPage() {
                       ))}
                     </div>
 
-                    <span className="text-sm font-bold tabular-nums text-ink">
+                    <span className="font-mono-tech text-sm font-bold text-ink">
                       {formatCurrencyBrl(exp.amount)}
                     </span>
 
-                    <div className="flex items-center gap-0.5">
+                    <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => openEditExpense(exp)}
                         aria-label={`Editar gasto ${exp.description || meta.label}`}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:text-ink hover:bg-surface-subtle cursor-pointer"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-subtle/60 text-ink-secondary hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
@@ -412,7 +465,7 @@ export function ExpensesPage() {
                         type="button"
                         onClick={() => setDeletingExpense(exp)}
                         aria-label={`Excluir gasto ${exp.description || meta.label}`}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:text-[var(--status-overdue-text)] hover:bg-[var(--status-overdue-bg)] cursor-pointer"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-subtle/60 text-ink-secondary hover:text-[var(--status-overdue-text)] hover:border-[var(--status-overdue-border)] hover:bg-[var(--status-overdue-bg)] transition-colors cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -423,7 +476,7 @@ export function ExpensesPage() {
             })}
           </div>
         ) : (
-          <div className="py-8 text-center space-y-2">
+          <div className="py-10 text-center space-y-3 rounded-xl border border-dashed border-line-strong">
             <p className="text-xs text-ink-secondary">
               Nenhum lançamento encontrado para esta combinação de período e
               filtro.
