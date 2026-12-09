@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   FileUp,
   Gauge,
+  Home,
   Loader2,
   Search,
   Settings,
@@ -16,7 +17,7 @@ import {
   Sparkles,
   Wrench,
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
@@ -73,8 +74,15 @@ const STEP_META: Array<{ step: WizardStep; title: string; short: string }> = [
 
 export function OnboardingPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
-  const { settings, hydrateAfterOnboarding } = useVehicle();
+  const {
+    activeVehicle,
+    loading: vehicleLoading,
+    settings,
+    hydrateAfterOnboarding,
+  } = useVehicle();
+  const allowWithExistingVehicle = searchParams.get('novo') === '1';
 
   const [step, setStep] = useState<WizardStep>(1);
 
@@ -514,6 +522,26 @@ export function OnboardingPage() {
     }
   }
 
+  if (!allowWithExistingVehicle && vehicleLoading) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="min-h-dvh bg-canvas flex flex-col items-center justify-center gap-3 text-ink-secondary"
+      >
+        <BrandLogo size={42} />
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <Loader2 className="h-4 w-4 animate-spin text-brand" />
+          <span>Carregando sua garagem...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!allowWithExistingVehicle && activeVehicle) {
+    return <Navigate to="/" replace />;
+  }
+
   return (
     <div className="min-h-dvh bg-canvas text-ink pb-10">
       {/* Cabeçalho fixo do Onboarding */}
@@ -532,6 +560,15 @@ export function OnboardingPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            {activeVehicle ? (
+              <Link
+                to="/"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 h-9 text-xs font-medium text-ink-secondary hover:text-ink transition-colors"
+              >
+                <Home className="h-3.5 w-3.5" />
+                <span>Voltar ao Início</span>
+              </Link>
+            ) : null}
             <Link
               to="/ajustes"
               className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 h-9 text-xs font-medium text-ink-secondary hover:text-ink transition-colors"

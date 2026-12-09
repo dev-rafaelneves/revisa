@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -55,7 +56,7 @@ export function VehicleProvider({
   children,
   valueOverride,
 }: VehicleProviderProps) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [activeVehicle, setActiveVehicle] = useState<Vehicle | null>(null);
   const [maintenanceItems, setMaintenanceItems] = useState<MaintenanceItem[]>(
     [],
@@ -69,18 +70,27 @@ export function VehicleProvider({
     ...DEFAULT_OWNER_SETTINGS,
   });
   const [loading, setLoading] = useState<boolean>(() =>
-    valueOverride ? valueOverride.loading : Boolean(user),
+    valueOverride ? valueOverride.loading : authLoading || Boolean(user),
   );
+  const [loadedUid, setLoadedUid] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const requestSeqRef = useRef(0);
 
   const refresh = useCallback(async () => {
     if (valueOverride) return;
-    if (!user?.uid || !isFirebaseConfigured()) {
+    if (authLoading) return;
+
+    const reqId = ++requestSeqRef.current;
+    const uid = user?.uid ?? null;
+
+    if (!uid || !isFirebaseConfigured()) {
       setActiveVehicle(null);
       setMaintenanceItems([]);
       setMaintenanceLogs([]);
       setExpenses([]);
       setOdometerReadings([]);
+      setLoadedUid(null);
+      setError(null);
       setLoading(false);
       return;
     }
@@ -89,20 +99,23 @@ export function VehicleProvider({
     setError(null);
     try {
       const [ownerSettings, vehicle] = await Promise.all([
-        getOwnerSettings(user.uid),
-        getActiveVehicle(user.uid),
+        getOwnerSettings(uid),
+        getActiveVehicle(uid),
       ]);
+
+      if (requestSeqRef.current !== reqId) return;
 
       setSettings(ownerSettings);
       setActiveVehicle(vehicle);
 
       if (vehicle) {
         const [items, logs, vehicleExpenses, readings] = await Promise.all([
-          listMaintenanceItems(user.uid, vehicle.id),
-          listMaintenanceLogs(user.uid, vehicle.id),
-          listExpenses(user.uid, vehicle.id),
-          listOdometerReadings(user.uid, vehicle.id),
+          listMaintenanceItems(uid, vehicle.id),
+          listMaintenanceLogs(uid, vehicle.id),
+          listExpenses(uid, vehicle.id),
+          listOdometerReadings(uid, vehicle.id),
         ]);
+        if (requestSeqRef.current !== reqId) return;
         setMaintenanceItems(items);
         setMaintenanceLogs(logs);
         setExpenses(vehicleExpenses);
@@ -114,20 +127,24 @@ export function VehicleProvider({
         setOdometerReadings([]);
       }
     } catch (err) {
+      if (requestSeqRef.current !== reqId) return;
       setError(
         err instanceof Error
           ? err.message
           : 'Não foi possível carregar os dados do veículo.',
       );
     } finally {
-      setLoading(false);
+      if (requestSeqRef.current === reqId) {
+        setLoadedUid(uid);
+        setLoading(false);
+      }
     }
-  }, [user?.uid, valueOverride]);
+  }, [authLoading, user?.uid, valueOverride]);
 
   useEffect(() => {
-    if (valueOverride) return;
+    if (valueOverride || authLoading) return;
     void refresh();
-  }, [refresh, valueOverride]);
+  }, [authLoading, refresh, valueOverride]);
 
   const hydrateAfterOnboarding = useCallback(
     (payload: {
@@ -140,11 +157,20 @@ export function VehicleProvider({
       setMaintenanceLogs([]);
       setExpenses([]);
       setOdometerReadings(payload.readings);
+      setLoadedUid(user?.uid ?? null);
       setError(null);
       setLoading(false);
     },
-    [],
+    [user?.uid],
   );
+
+  // Evita condição de corrida entre o Auth resolver `user` e o `useEffect` iniciar `refresh()`:
+  // enquanto o `uid` atual ainda não terminou o 1º carregamento, `loading` já é `true` sincronamente.
+  const needsInitialLoadForUser =
+    Boolean(user?.uid) &&
+    isFirebaseConfigured() &&
+    loadedUid !== user?.uid;
+  const effectiveLoading = authLoading || loading || needsInitialLoadForUser;
 
   const value = useMemo<VehicleContextValue>(
     () =>
@@ -155,7 +181,7 @@ export function VehicleProvider({
         expenses,
         odometerReadings,
         settings,
-        loading,
+        loading: effectiveLoading,
         error,
         refresh,
         hydrateAfterOnboarding,
@@ -168,7 +194,7 @@ export function VehicleProvider({
       expenses,
       odometerReadings,
       settings,
-      loading,
+      effectiveLoading,
       error,
       refresh,
       hydrateAfterOnboarding,

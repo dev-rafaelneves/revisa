@@ -131,7 +131,7 @@ export function VehicleSettingsCard({
             </div>
           }
           action={
-            <Link to="/onboarding">
+            <Link to={vehicle ? '/onboarding?novo=1' : '/onboarding'}>
               <Button variant="ghost" size="sm">
                 {vehicle ? 'Novo onboarding' : 'Configurar carro'}
               </Button>
