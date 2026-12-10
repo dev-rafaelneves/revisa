@@ -301,9 +301,9 @@ export function AppShell() {
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 md:left-68 lg:left-72 revisa-canvas-grid opacity-30 [mask-image:radial-gradient(ellipse_at_top,black_10%,transparent_75%)]"
+          className="pointer-events-none fixed inset-0 md:left-68 lg:left-72 z-0 revisa-canvas-grid opacity-30 [mask-image:radial-gradient(ellipse_at_top,black_10%,transparent_75%)]"
         />
-        <div className="relative z-10 mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8 pt-5 pb-28 md:py-8">
+        <div className="relative mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8 pt-5 pb-28 md:py-8">
           <Outlet />
         </div>
       </main>

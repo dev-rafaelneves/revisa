@@ -173,4 +173,19 @@ describe('AppShell responsivo e navegação entre as 5 abas', () => {
     await user.click(lightBtn);
     expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
+
+  it('renderiza modais via portal no document.body acima da barra inferior mobile', async () => {
+    const user = userEvent.setup();
+    renderAt('/gastos');
+
+    await user.click(screen.getByRole('button', { name: /^abastecer$/i }));
+    const dialog = screen.getByRole('dialog');
+
+    expect(dialog.parentElement).toBe(document.body);
+    expect(document.body.style.overflow).toBe('hidden');
+
+    await user.click(within(dialog).getByRole('button', { name: /fechar modal/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('');
+  });
 });
