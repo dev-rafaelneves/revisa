@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { formatIsoDate, addMonthsSafe } from '../src/domain/dateUtils';
@@ -329,5 +329,51 @@ describe('Passo 7 — Controle de Gastos, Consumo (km/L) & Dashboard Financeiro'
       'owner-uid-7',
       'exp-curr-fuel',
     );
+  });
+
+  it('desliza o seletor de período, limpa busca em 1 toque e suporta Drag & Drop no comprovante', async () => {
+    const user = userEvent.setup();
+    renderExpensesPage();
+
+    const indicator = screen.getByTestId('period-active-indicator');
+    expect(indicator).toHaveAttribute('data-active-index', '0');
+
+    await user.click(screen.getByRole('tab', { name: 'Anual' }));
+    expect(indicator).toHaveAttribute('data-active-index', '3');
+    expect(indicator).toHaveStyle({ transform: 'translateX(300%)' });
+
+    // Busca + limpeza em 1 toque
+    const searchInput = screen.getByLabelText(/buscar lançamento/i);
+    await user.type(searchInput, 'IPVA');
+    expect(screen.queryByText('Posto Shell Centro')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /limpar busca/i }));
+    expect(searchInput).toHaveValue('');
+    expect(screen.getByText('Posto Shell Centro')).toBeInTheDocument();
+
+    // Drag & Drop + remoção rápida no dropzone do comprovante
+    await user.click(screen.getByRole('button', { name: /^abastecer$/i }));
+    const dialog = screen.getByRole('dialog');
+    const dropzone = within(dialog).getByTestId('expense-receipt-dropzone');
+    const receiptFile = new File(['JPG'], 'cupom-drop.jpg', {
+      type: 'image/jpeg',
+    });
+
+    fireEvent.dragOver(dropzone, { dataTransfer: { files: [receiptFile] } });
+    expect(
+      within(dialog).getByText(/solte o comprovante ou cupom aqui/i),
+    ).toBeInTheDocument();
+
+    fireEvent.drop(dropzone, { dataTransfer: { files: [receiptFile] } });
+    expect(within(dialog).getByText('cupom-drop.jpg')).toBeInTheDocument();
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: /remover comprovante selecionado/i,
+      }),
+    );
+    expect(
+      within(dialog).queryByText('cupom-drop.jpg'),
+    ).not.toBeInTheDocument();
   });
 });

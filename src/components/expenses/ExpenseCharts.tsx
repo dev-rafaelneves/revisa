@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { BarChart3, PieChart as PieChartIcon } from 'lucide-react';
 import {
   Bar,
@@ -15,12 +16,15 @@ import type {
   CategoryBreakdownItem,
   MonthlyExpenseBucket,
 } from '../../domain/financeEngine';
+import type { ExpenseCategory } from '../../domain/types';
 import { Card, CardHeader } from '../ui/Card';
 import { formatCurrencyBrl, getExpenseCategoryMeta } from './expenseMeta';
 
 interface ExpenseChartsProps {
   monthlySeries: MonthlyExpenseBucket[];
   byCategory: CategoryBreakdownItem[];
+  activeCategory?: ExpenseCategory | 'all';
+  onSelectCategory?: (category: ExpenseCategory | 'all') => void;
 }
 
 function formatAxisCurrency(value: number): string {
@@ -33,6 +37,8 @@ function formatAxisCurrency(value: number): string {
 export function ExpenseCharts({
   monthlySeries,
   byCategory,
+  activeCategory = 'all',
+  onSelectCategory,
 }: ExpenseChartsProps) {
   const hasAnyMonthlyData = monthlySeries.some((m) => m.total > 0);
   const hasCategoryData = byCategory.length > 0;
@@ -126,6 +132,7 @@ export function ExpenseCharts({
                   stackId="a"
                   fill="#10B981"
                   radius={[0, 0, 0, 0]}
+                  animationDuration={460}
                 />
                 <Bar
                   dataKey="maintenance"
@@ -133,6 +140,7 @@ export function ExpenseCharts({
                   stackId="a"
                   fill="#3B82F6"
                   radius={[0, 0, 0, 0]}
+                  animationDuration={460}
                 />
                 <Bar
                   dataKey="other"
@@ -140,6 +148,7 @@ export function ExpenseCharts({
                   stackId="a"
                   fill="#F59E0B"
                   radius={[6, 6, 0, 0]}
+                  animationDuration={460}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -186,6 +195,7 @@ export function ExpenseCharts({
                     outerRadius={68}
                     paddingAngle={2.5}
                     stroke="none"
+                    animationDuration={480}
                   >
                     {byCategory.map((item) => (
                       <Cell
@@ -212,30 +222,63 @@ export function ExpenseCharts({
               </ResponsiveContainer>
             </div>
 
-            <div className="divide-y divide-line rounded-xl border border-line bg-surface-subtle/40 px-3">
-              {byCategory.slice(0, 5).map((item) => {
+            <div className="divide-y divide-line rounded-xl border border-line bg-surface-subtle/40 overflow-hidden">
+              {byCategory.slice(0, 5).map((item, index) => {
                 const meta = getExpenseCategoryMeta(item.category);
+                const isSelected = activeCategory === item.category;
+                const handleClick = () => {
+                  if (!onSelectCategory) return;
+                  onSelectCategory(isSelected ? 'all' : item.category);
+                };
                 return (
-                  <div
+                  <button
                     key={item.category}
-                    className="py-2 flex items-center justify-between gap-2 text-xs"
+                    type="button"
+                    onClick={handleClick}
+                    style={{ '--item-index': index } as CSSProperties}
+                    aria-pressed={onSelectCategory ? isSelected : undefined}
+                    className={`revisa-checklist-pop w-full px-3 py-2.5 text-left space-y-1.5 transition-all duration-150 ${
+                      onSelectCategory
+                        ? 'cursor-pointer active:scale-[0.99] hover:bg-surface-subtle/85'
+                        : ''
+                    } ${isSelected ? 'bg-brand-soft/65' : ''}`}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="h-2.5 w-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: meta.color }}
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: meta.color }}
+                        />
+                        <span
+                          className={`truncate font-medium ${
+                            isSelected ? 'text-ink font-semibold' : 'text-ink-secondary'
+                          }`}
+                        >
+                          {meta.label}
+                        </span>
+                      </div>
+                      <div className="shrink-0 font-mono-tech text-[11px] font-semibold text-ink tabular-nums">
+                        {formatCurrencyBrl(item.total)}{' '}
+                        <span className="font-normal text-ink-muted">
+                          ({item.percentage.toFixed(0)}%)
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Mini-barra proporcional calibrada */}
+                    <div
+                      aria-hidden="true"
+                      className="h-1 w-full rounded-full bg-line/80 overflow-hidden"
+                    >
+                      <div
+                        className="revisa-bar-fill h-full rounded-full"
+                        style={{
+                          width: `${Math.max(4, Math.min(100, item.percentage))}%`,
+                          backgroundColor: meta.color,
+                        }}
                       />
-                      <span className="truncate text-ink-secondary font-medium">
-                        {meta.label}
-                      </span>
                     </div>
-                    <div className="shrink-0 font-mono-tech text-[11px] font-semibold text-ink">
-                      {formatCurrencyBrl(item.total)}{' '}
-                      <span className="font-normal text-ink-muted">
-                        ({item.percentage.toFixed(0)}%)
-                      </span>
-                    </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
