@@ -1,4 +1,24 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+} from 'react';
 import { BrandLogo } from '../ui/BrandLogo';
+
+export type LoginCockpitState =
+  | 'idle'
+  | 'email'
+  | 'password'
+  | 'submitting'
+  | 'error';
+
+interface LoginCockpitPanelProps {
+  state?: LoginCockpitState;
+}
+
+const TARGET_HEALTH_PERCENT = 98;
 
 const DIAL_TICKS = Array.from({ length: 25 }, (_, index) => {
   // Arco de -210° até +30° (240° total) estilo cluster automotivo
@@ -10,7 +30,8 @@ const DIAL_TICKS = Array.from({ length: 25 }, (_, index) => {
   return {
     index,
     isMajor,
-    isActive: index <= 20,
+    isActive: index <= 23,
+    isEmeraldZone: index >= 18,
     x1: 96 + Math.cos(angleRad) * innerR,
     y1: 96 + Math.sin(angleRad) * innerR,
     x2: 96 + Math.cos(angleRad) * outerR,
@@ -36,10 +57,111 @@ const CAPABILITIES = [
   },
 ];
 
-export function LoginCockpitPanel() {
+const STATE_TELEMETRY: Record<
+  LoginCockpitState,
+  {
+    pillLabel: string;
+    clusterTag: string;
+    dialSublabel: string;
+    tone: 'emerald' | 'rose';
+  }
+> = {
+  idle: {
+    pillLabel: 'Sistema ativo',
+    clusterTag: 'SEMÁFORO ATIVO',
+    dialSublabel: 'SAÚDE OK',
+    tone: 'emerald',
+  },
+  email: {
+    pillLabel: 'Identificando',
+    clusterTag: 'AGUARDANDO CREDENCIAIS',
+    dialSublabel: 'STANDBY',
+    tone: 'emerald',
+  },
+  password: {
+    pillLabel: 'Cofre pronto',
+    clusterTag: 'PRONTO PARA IGNIÇÃO',
+    dialSublabel: 'COFRE ATIVO',
+    tone: 'emerald',
+  },
+  submitting: {
+    pillLabel: 'Autenticando',
+    clusterTag: 'IGNIÇÃO EM CURSO',
+    dialSublabel: 'VERIFICANDO',
+    tone: 'emerald',
+  },
+  error: {
+    pillLabel: 'Acesso negado',
+    clusterTag: 'VERIFICAR CREDENCIAIS',
+    dialSublabel: 'REVISAR',
+    tone: 'rose',
+  },
+};
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return true;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export function LoginCockpitPanel({ state = 'idle' }: LoginCockpitPanelProps) {
+  const [healthCount, setHealthCount] = useState<number>(() =>
+    prefersReducedMotion() ? TARGET_HEALTH_PERCENT : 0,
+  );
+  const clusterCardRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (prefersReducedMotion()) {
+      setHealthCount(TARGET_HEALTH_PERCENT);
+      return;
+    }
+
+    let rafId = 0;
+    const delayMs = 120;
+    const durationMs = 1120;
+    const startTime = performance.now() + delayMs;
+
+    const tick = (now: number) => {
+      if (now < startTime) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      // Curva easeOutExpo sincronizada com cubic-bezier(0.16, 1, 0.3, 1)
+      const eased = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
+      setHealthCount(Math.round(eased * TARGET_HEALTH_PERCENT));
+
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
+  function handleCardMouseMove(event: MouseEvent<HTMLDivElement>) {
+    const el = clusterCardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+    el.style.setProperty('--my', `${event.clientY - rect.top}px`);
+  }
+
+  const telemetry = STATE_TELEMETRY[state];
+  const isError = telemetry.tone === 'rose';
+  const isFocusedVault = state === 'password' || state === 'submitting';
+  const isSubmitting = state === 'submitting';
+
+  const dialArcStroke = isError
+    ? 'url(#cockpit-dial-stroke-error)'
+    : 'url(#cockpit-dial-stroke)';
+
   return (
     <aside
       aria-label="Apresentação do Revisa"
+      data-cockpit-state={state}
       className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-[var(--cockpit-bg)] text-slate-100 border-r border-white/[0.08] p-10 xl:p-14"
     >
       {/* Textura de grade hairline + brilho esmeralda calibrado */}
@@ -49,7 +171,9 @@ export function LoginCockpitPanel() {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 revisa-cockpit-glow"
+        className={`pointer-events-none absolute inset-0 revisa-cockpit-glow transition-opacity duration-500 ${
+          isError ? 'opacity-40' : isFocusedVault ? 'opacity-100' : 'opacity-85'
+        }`}
       />
 
       {/* Barra superior do cockpit */}
@@ -66,13 +190,33 @@ export function LoginCockpitPanel() {
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.09] bg-white/[0.03] px-3 py-1">
+        <div
+          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 transition-colors duration-300 ${
+            isError
+              ? 'border-rose-500/35 bg-rose-500/10'
+              : isFocusedVault
+                ? 'border-emerald-400/35 bg-emerald-500/10'
+                : 'border-white/[0.09] bg-white/[0.03]'
+          }`}
+        >
           <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-50 animate-ping" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+            <span
+              className={`absolute inline-flex h-full w-full rounded-full opacity-55 animate-ping ${
+                isError ? 'bg-rose-400' : 'bg-emerald-400'
+              }`}
+            />
+            <span
+              className={`relative inline-flex h-2 w-2 rounded-full transition-colors duration-300 ${
+                isError ? 'bg-rose-400' : 'bg-emerald-400'
+              }`}
+            />
           </span>
-          <span className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-emerald-300">
-            Sistema ativo
+          <span
+            className={`font-mono-tech text-[10px] uppercase tracking-[0.14em] transition-colors duration-300 ${
+              isError ? 'text-rose-300' : 'text-emerald-300'
+            }`}
+          >
+            {telemetry.pillLabel}
           </span>
         </div>
       </div>
@@ -99,18 +243,42 @@ export function LoginCockpitPanel() {
           </p>
         </div>
 
-        {/* Instrument Cluster SVG (Âncora Visual Memorável) */}
-        <div className="revisa-enter-delay-1 rounded-2xl border border-white/[0.09] bg-[var(--cockpit-surface)]/90 backdrop-blur-md p-5 xl:p-6 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.85)]">
-          <div className="flex items-center justify-between border-b border-white/[0.07] pb-3.5 mb-5">
+        {/* Instrument Cluster SVG (Âncora Visual Memorável com Spotlight & Acoplamento) */}
+        <div
+          ref={clusterCardRef}
+          onMouseMove={handleCardMouseMove}
+          className={`revisa-enter-delay-1 revisa-spotlight-card rounded-2xl border bg-[var(--cockpit-surface)]/90 backdrop-blur-md p-5 xl:p-6 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.85)] transition-colors duration-300 ${
+            isError
+              ? 'border-rose-500/35'
+              : isFocusedVault
+                ? 'border-emerald-400/30'
+                : 'border-white/[0.09]'
+          }`}
+        >
+          {/* Barra de varredura fina no topo durante autenticação */}
+          {isSubmitting ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[2px] overflow-hidden bg-emerald-500/15"
+            >
+              <div className="h-full w-1/2 bg-gradient-to-r from-transparent via-emerald-400 to-transparent revisa-scan-shimmer" />
+            </div>
+          ) : null}
+
+          <div className="relative z-10 flex items-center justify-between border-b border-white/[0.07] pb-3.5 mb-5">
             <span className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-slate-400">
               TELEMETRIA PREVENTIVA // RESUMO
             </span>
-            <span className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-emerald-400">
-              SEMÁFORO ATIVO
+            <span
+              className={`font-mono-tech text-[10px] uppercase tracking-[0.14em] transition-colors duration-300 ${
+                isError ? 'text-rose-400' : 'text-emerald-400'
+              }`}
+            >
+              {telemetry.clusterTag}
             </span>
           </div>
 
-          <div className="grid grid-cols-[180px_1fr] items-center gap-6">
+          <div className="relative z-10 grid grid-cols-[180px_1fr] items-center gap-6">
             {/* Mostrador Circular Calibrado */}
             <div className="relative flex items-center justify-center">
               <svg
@@ -131,6 +299,18 @@ export function LoginCockpitPanel() {
                     <stop offset="55%" stopColor="#F8FAFC" stopOpacity="0.92" />
                     <stop offset="100%" stopColor="#10B981" stopOpacity="1" />
                   </linearGradient>
+                  <linearGradient
+                    id="cockpit-dial-stroke-error"
+                    x1="20"
+                    y1="140"
+                    x2="172"
+                    y2="52"
+                    gradientUnits="userSpaceOnUse"
+                  >
+                    <stop offset="0%" stopColor="#94A3B8" stopOpacity="0.35" />
+                    <stop offset="55%" stopColor="#FDA4AF" stopOpacity="0.88" />
+                    <stop offset="100%" stopColor="#F43F5E" stopOpacity="1" />
+                  </linearGradient>
                 </defs>
 
                 {/* Trilha de fundo */}
@@ -146,65 +326,105 @@ export function LoginCockpitPanel() {
                   transform="rotate(150 96 96)"
                 />
 
-                {/* Arco ativo animado */}
+                {/* Arco ativo calibrado para 98% (243 -> 5 sem tempo morto) */}
                 <circle
                   cx="96"
                   cy="96"
                   r="58"
                   fill="none"
-                  stroke="url(#cockpit-dial-stroke)"
+                  stroke={dialArcStroke}
                   strokeWidth="6"
                   strokeDasharray="243 365"
-                  strokeDashoffset="68"
+                  strokeDashoffset="5"
                   strokeLinecap="round"
                   transform="rotate(150 96 96)"
+                  style={{ '--gauge-target': 5 } as CSSProperties}
                   className="revisa-gauge-sweep"
                 />
 
-                {/* Marcações radiais de instrumento */}
-                {DIAL_TICKS.map((tick) => (
-                  <line
-                    key={tick.index}
-                    x1={tick.x1}
-                    y1={tick.y1}
-                    x2={tick.x2}
-                    y2={tick.y2}
-                    stroke={
-                      tick.isActive
-                        ? tick.index >= 18
-                          ? '#10B981'
-                          : 'rgba(248,250,252,0.55)'
-                        : 'rgba(148,163,184,0.22)'
-                    }
-                    strokeWidth={tick.isMajor ? 1.75 : 1}
-                    strokeLinecap="round"
-                  />
-                ))}
+                {/* Marcações radiais com ignição sequencial (self-test) */}
+                {DIAL_TICKS.map((tick) => {
+                  const strokeColor = isError
+                    ? tick.isEmeraldZone
+                      ? '#FB7185'
+                      : 'rgba(248,250,252,0.35)'
+                    : tick.isActive
+                      ? tick.isEmeraldZone
+                        ? isFocusedVault
+                          ? '#34D399'
+                          : '#10B981'
+                        : isFocusedVault
+                          ? 'rgba(248,250,252,0.72)'
+                          : 'rgba(248,250,252,0.52)'
+                      : 'rgba(148,163,184,0.22)';
 
-                {/* Anel central sutil */}
+                  return (
+                    <line
+                      key={tick.index}
+                      x1={tick.x1}
+                      y1={tick.y1}
+                      x2={tick.x2}
+                      y2={tick.y2}
+                      stroke={strokeColor}
+                      strokeWidth={tick.isMajor ? 1.75 : 1}
+                      strokeLinecap="round"
+                      style={
+                        {
+                          '--tick-index': tick.index,
+                          '--tick-opacity': tick.isActive ? 1 : 0.45,
+                        } as CSSProperties
+                      }
+                      className="revisa-tick-ignite transition-colors duration-300"
+                    />
+                  );
+                })}
+
+                {/* Anel central reativo ao estado do login */}
                 <circle
                   cx="96"
                   cy="96"
                   r="42"
-                  fill="rgba(255,255,255,0.02)"
-                  stroke="rgba(244,246,248,0.08)"
-                  strokeWidth="1"
+                  fill={
+                    isError
+                      ? 'rgba(244,63,94,0.06)'
+                      : isFocusedVault
+                        ? 'rgba(16,185,129,0.06)'
+                        : 'rgba(255,255,255,0.02)'
+                  }
+                  stroke={
+                    isError
+                      ? 'rgba(251,113,133,0.45)'
+                      : isFocusedVault
+                        ? 'rgba(52,211,153,0.45)'
+                        : 'rgba(244,246,248,0.08)'
+                  }
+                  strokeWidth={isFocusedVault || isError ? 1.4 : 1}
+                  className={`transition-all duration-300 ${
+                    isSubmitting ? 'revisa-ignition-pulse' : ''
+                  }`}
                 />
               </svg>
 
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center pt-1">
-                <span className="font-mono-tech text-2xl font-semibold tracking-tight text-white">
-                  98%
+                <span className="font-mono-tech text-2xl font-semibold tracking-tight text-white tabular-nums">
+                  {String(healthCount).padStart(2, '0')}%
                 </span>
-                <span className="font-mono-tech text-[9px] uppercase tracking-[0.16em] text-emerald-400 mt-0.5">
-                  SAÚDE OK
+                <span
+                  className={`font-mono-tech text-[9px] uppercase tracking-[0.16em] mt-0.5 transition-colors duration-300 ${
+                    isError ? 'text-rose-400' : 'text-emerald-400'
+                  }`}
+                >
+                  {telemetry.dialSublabel}
                 </span>
               </div>
             </div>
 
-            {/* Leituras de telemetria estilizadas */}
+            {/* Leituras de telemetria escalonadas */}
             <div className="space-y-3.5">
-              <div className="flex items-center justify-between border-b border-white/[0.06] pb-2.5">
+              <div
+                style={{ '--row-delay': '0.26s' } as CSSProperties}
+                className="revisa-row-enter flex items-center justify-between border-b border-white/[0.06] pb-2.5"
+              >
                 <div>
                   <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-slate-500">
                     Próxima revisão
@@ -219,7 +439,10 @@ export function LoginCockpitPanel() {
                 </span>
               </div>
 
-              <div className="flex items-center justify-between border-b border-white/[0.06] pb-2.5">
+              <div
+                style={{ '--row-delay': '0.36s' } as CSSProperties}
+                className="revisa-row-enter flex items-center justify-between border-b border-white/[0.06] pb-2.5"
+              >
                 <div>
                   <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-slate-500">
                     Média de consumo
@@ -233,7 +456,10 @@ export function LoginCockpitPanel() {
                 </span>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div
+                style={{ '--row-delay': '0.46s' } as CSSProperties}
+                className="revisa-row-enter flex items-center justify-between"
+              >
                 <div>
                   <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-slate-500">
                     Lembretes diários
@@ -254,8 +480,11 @@ export function LoginCockpitPanel() {
       {/* Rodapé arquitetural com 3 pilares */}
       <div className="relative z-10 grid grid-cols-3 gap-5 border-t border-white/[0.08] pt-6 revisa-enter-delay-2">
         {CAPABILITIES.map((item) => (
-          <div key={item.code} className="space-y-1">
-            <div className="font-mono-tech text-[10px] tracking-[0.16em] text-emerald-400">
+          <div
+            key={item.code}
+            className="group space-y-1 rounded-xl p-2 -m-2 transition-colors duration-200 hover:bg-white/[0.03]"
+          >
+            <div className="font-mono-tech text-[10px] tracking-[0.16em] text-emerald-400 transition-transform duration-200 group-hover:translate-x-0.5">
               {item.code} //
             </div>
             <div className="font-display text-xs font-semibold text-white">

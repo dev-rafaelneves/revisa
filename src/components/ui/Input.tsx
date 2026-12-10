@@ -43,7 +43,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         {leftIcon ? (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted group-focus-within:text-brand transition-colors"
+            className={`pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 transition-all duration-200 group-focus-within:scale-110 ${
+              error
+                ? 'text-[var(--status-overdue-text)]'
+                : 'text-ink-muted group-focus-within:text-brand'
+            }`}
           >
             {leftIcon}
           </span>
@@ -53,12 +57,20 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           ref={ref}
           id={id}
           aria-invalid={error ? true : undefined}
-          className={`w-full h-12 rounded-xl border bg-surface-subtle/80 text-sm text-ink placeholder:text-ink-muted/80 transition-all duration-150 focus:outline-none focus:bg-surface focus:border-brand focus:ring-2 focus:ring-brand/15 ${
+          className={`w-full h-12 rounded-xl border bg-surface-subtle/80 text-sm text-ink placeholder:text-ink-muted/80 transition-all duration-200 focus:outline-none focus:bg-surface focus:border-brand focus:ring-2 focus:ring-brand/15 ${
             error
               ? 'border-[var(--status-overdue-border)] focus:border-[var(--status-overdue-dot)] focus:ring-rose-500/15'
               : 'border-line hover:border-line-strong'
           } ${hasLeft ? 'pl-10' : 'pl-3.5'} ${hasRight ? 'pr-11' : 'pr-3.5'} ${className}`}
           {...props}
+        />
+
+        {/* Feixe de foco de precisão na base do campo */}
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute bottom-0 left-3 right-3 h-[2px] rounded-full origin-center scale-x-0 opacity-0 transition-all duration-300 ease-out group-focus-within:scale-x-100 group-focus-within:opacity-100 ${
+            error ? 'bg-[var(--status-overdue-dot)]' : 'bg-brand'
+          }`}
         />
 
         {rightSlot ? (
@@ -69,7 +81,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       </div>
 
       {error ? (
-        <p className="text-xs font-medium text-[var(--status-overdue-text)]">
+        <p className="text-xs font-medium text-[var(--status-overdue-text)] revisa-alert-reveal">
           {error}
         </p>
       ) : null}

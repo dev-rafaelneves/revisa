@@ -19,16 +19,16 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    'bg-action text-action-ink border border-line-strong/40 hover:bg-action-hover active:scale-[0.985] shadow-xs',
+    'revisa-btn-sheen bg-action text-action-ink border border-line-strong/40 hover:bg-action-hover active:scale-[0.98] shadow-xs',
   emerald:
-    'bg-brand text-white border border-emerald-400/20 hover:bg-brand-hover active:scale-[0.985] shadow-xs',
+    'revisa-btn-sheen bg-brand text-white border border-emerald-400/20 hover:bg-brand-hover active:scale-[0.98] shadow-xs',
   secondary:
-    'bg-surface-subtle text-ink border border-line hover:border-line-strong hover:bg-surface-elevated active:scale-[0.985]',
+    'bg-surface-subtle text-ink border border-line hover:border-line-strong hover:bg-surface-elevated active:scale-[0.98]',
   ghost:
-    'bg-transparent text-ink-secondary hover:text-ink hover:bg-surface-subtle',
+    'bg-transparent text-ink-secondary hover:text-ink hover:bg-surface-subtle active:scale-[0.98]',
   danger:
-    'bg-rose-600 text-white hover:bg-rose-700 active:scale-[0.985] shadow-xs',
-  ai: 'bg-ai text-white hover:opacity-95 active:scale-[0.985] shadow-xs',
+    'bg-rose-600 text-white hover:bg-rose-700 active:scale-[0.98] shadow-xs',
+  ai: 'revisa-btn-sheen bg-ai text-white hover:opacity-95 active:scale-[0.98] shadow-xs',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
@@ -51,12 +51,16 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center font-semibold tracking-[-0.01em] transition-all duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${variantStyles[variant]} ${sizeStyles[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
+      className={`group inline-flex items-center justify-center font-semibold tracking-[-0.01em] transition-all duration-200 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${variantStyles[variant]} ${sizeStyles[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...props}
     >
       {leftIcon ? <span className="shrink-0">{leftIcon}</span> : null}
       <span>{children}</span>
-      {rightIcon ? <span className="shrink-0">{rightIcon}</span> : null}
+      {rightIcon ? (
+        <span className="shrink-0 transition-transform duration-200 group-hover:translate-x-0.5">
+          {rightIcon}
+        </span>
+      ) : null}
     </button>
   );
 }

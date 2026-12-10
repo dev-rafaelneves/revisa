@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { DEFAULT_OWNER_SETTINGS } from '../src/domain/types';
@@ -236,5 +236,36 @@ describe('Autenticação privada, Tela de Login e Guarda de Rotas', () => {
       ),
     ).toBe('Bloqueado.');
     expect(vi.fn()).toBeDefined();
+  });
+
+  it('acopla foco, Caps Lock e erro entre formulário de login e painel Cockpit', async () => {
+    const user = userEvent.setup();
+    render(<StatefulAuthHarness initialPath="/login" />);
+
+    const cockpitAside = screen.getByLabelText(/apresentação do revisa/i);
+    expect(cockpitAside).toHaveAttribute('data-cockpit-state', 'idle');
+
+    const emailInput = screen.getByLabelText(/e-mail/i);
+    const passwordInput = screen.getByLabelText(/^senha$/i);
+
+    await user.click(emailInput);
+    expect(cockpitAside).toHaveAttribute('data-cockpit-state', 'email');
+    expect(screen.getByText(/aguardando credenciais/i)).toBeInTheDocument();
+
+    await user.click(passwordInput);
+    expect(cockpitAside).toHaveAttribute('data-cockpit-state', 'password');
+    expect(screen.getByText(/pronto para ignição/i)).toBeInTheDocument();
+
+    // Simula tecla com CapsLock ativo no campo senha
+    fireEvent.keyDown(passwordInput, {
+      key: 'A',
+      modifierCapsLock: true,
+    });
+    expect(screen.getByTitle(/caps lock ativado/i)).toBeInTheDocument();
+
+    // Submete vazio e confirma acoplamento de erro no Cockpit
+    await user.click(screen.getByRole('button', { name: /^entrar$/i }));
+    expect(cockpitAside).toHaveAttribute('data-cockpit-state', 'error');
+    expect(screen.getByText(/verificar credenciais/i)).toBeInTheDocument();
   });
 });

@@ -235,7 +235,7 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Motion com Intenção — Entrada calibrada e contida */
+/* Motion com Intenção — Ignição Cockpit Precision (GPU-only, 60fps) */
 @keyframes revisaFadeUp {
   from {
     opacity: 0;
@@ -249,10 +249,118 @@
 
 @keyframes revisaGaugeSweep {
   from {
-    stroke-dashoffset: 315;
+    stroke-dashoffset: 243;
   }
   to {
-    stroke-dashoffset: 68;
+    stroke-dashoffset: var(--gauge-target, 5);
+  }
+}
+
+@keyframes revisaTickIgnite {
+  0% {
+    opacity: 0.08;
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: var(--tick-opacity, 1);
+  }
+}
+
+@keyframes revisaSlideInRow {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes revisaShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  18% {
+    transform: translateX(-6px);
+  }
+  36% {
+    transform: translateX(5px);
+  }
+  54% {
+    transform: translateX(-4px);
+  }
+  72% {
+    transform: translateX(3px);
+  }
+  86% {
+    transform: translateX(-1.5px);
+  }
+}
+
+@keyframes revisaAlertReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes revisaIconSwap {
+  from {
+    opacity: 0;
+    transform: scale(0.72) rotate(-42deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes revisaPillPop {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes revisaIgnitionPulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.045);
+  }
+}
+
+@keyframes revisaIgnitionBar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes revisaScanShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
   }
 }
 
@@ -269,14 +377,129 @@
 }
 
 .revisa-gauge-sweep {
-  animation: revisaGaugeSweep 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+  animation: revisaGaugeSweep 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+}
+
+.revisa-tick-ignite {
+  animation: revisaTickIgnite 0.42s cubic-bezier(0.22, 1, 0.36, 1)
+    calc(0.1s + var(--tick-index, 0) * 18ms) both;
+}
+
+.revisa-row-enter {
+  animation: revisaSlideInRow 0.45s cubic-bezier(0.22, 1, 0.36, 1)
+    var(--row-delay, 0.25s) both;
+}
+
+.revisa-shake {
+  animation: revisaShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.revisa-alert-reveal {
+  animation: revisaAlertReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.revisa-icon-swap {
+  animation: revisaIconSwap 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.revisa-pill-pop {
+  animation: revisaPillPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.revisa-ignition-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: revisaIgnitionPulse 1.3s ease-in-out infinite;
+}
+
+.revisa-ignition-bar {
+  transform-origin: left center;
+  animation: revisaIgnitionBar 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+}
+
+.revisa-scan-shimmer {
+  animation: revisaScanShimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Reflexo especular diagonal no botão primário usinado */
+.revisa-btn-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.revisa-btn-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.2) 50%,
+    transparent 76%
+  );
+  transform: translateX(-135%);
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark .revisa-btn-sheen::after {
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(16, 185, 129, 0.22) 50%,
+    transparent 76%
+  );
+}
+
+.revisa-btn-sheen:not(:disabled):hover::after {
+  transform: translateX(135%);
+}
+
+/* Spotlight metálico reativo ao ponteiro (0 re-renders no React) */
+.revisa-spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.revisa-spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(16, 185, 129, 0.12),
+    rgba(248, 250, 252, 0.04) 42%,
+    transparent 70%
+  );
+}
+
+.revisa-spotlight-card:hover::before {
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .revisa-enter,
   .revisa-enter-delay-1,
   .revisa-enter-delay-2,
-  .revisa-gauge-sweep {
+  .revisa-gauge-sweep,
+  .revisa-tick-ignite,
+  .revisa-row-enter,
+  .revisa-shake,
+  .revisa-alert-reveal,
+  .revisa-icon-swap,
+  .revisa-pill-pop,
+  .revisa-ignition-pulse,
+  .revisa-ignition-bar,
+  .revisa-scan-shimmer {
     animation: none;
+  }
+
+  .revisa-btn-sheen::after,
+  .revisa-spotlight-card::before {
+    display: none;
   }
 }
