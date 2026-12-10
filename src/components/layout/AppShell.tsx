@@ -1,4 +1,10 @@
-import { useMemo } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react';
 import { LogOut } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -9,14 +15,53 @@ import {
 } from '../../domain';
 import { BrandLogo } from '../ui/BrandLogo';
 import { ThemeToggle } from '../ui/ThemeToggle';
-import { NAV_TABS, getActiveTab } from './navigation';
+import { NAV_TABS, getActiveTab, type NavTab } from './navigation';
+
+function getSidebarIconHoverMotion(tabId: NavTab['id']): string {
+  switch (tabId) {
+    case 'settings':
+      return 'group-hover:rotate-45';
+    case 'maintenance':
+      return 'group-hover:-rotate-12';
+    case 'copilot':
+      return 'group-hover:scale-110 group-hover:rotate-6';
+    default:
+      return 'group-hover:scale-105';
+  }
+}
 
 export function AppShell() {
   const { pathname } = useLocation();
   const activeTab = getActiveTab(pathname);
+  const activeIndex = Math.max(
+    0,
+    NAV_TABS.findIndex((tab) => tab.id === activeTab.id),
+  );
+  const isAiActive = Boolean(activeTab.isAi);
+
   const { user, logout } = useAuth();
   const { activeVehicle, maintenanceItems, odometerReadings, settings } =
     useVehicle();
+
+  const [scrolled, setScrolled] = useState(false);
+  const garageCardRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    function handleScroll() {
+      setScrolled(window.scrollY > 8);
+    }
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  function handleGarageCardMouseMove(event: MouseEvent<HTMLDivElement>) {
+    const el = garageCardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+    el.style.setProperty('--my', `${event.clientY - rect.top}px`);
+  }
 
   const shellTelemetry = useMemo(() => {
     if (!activeVehicle) return null;
@@ -47,6 +92,10 @@ export function AppShell() {
     settings.alertLeadDays,
     settings.alertLeadKm,
   ]);
+
+  const needsAttentionPulse =
+    shellTelemetry?.healthTone === 'overdue' ||
+    shellTelemetry?.healthTone === 'upcoming';
 
   const statusDotClass =
     shellTelemetry?.healthTone === 'overdue'
@@ -107,120 +156,146 @@ export function AppShell() {
           />
         </div>
 
-        {/* Mini-Telemetria do Veículo Ativo */}
+        {/* Mini-Telemetria do Veículo Ativo com Spotlight & LED Vivo */}
         {shellTelemetry ? (
           <div className="relative z-10 px-3.5 pt-4">
-            <div className="rounded-xl border border-white/[0.08] bg-white/[0.035] p-3 space-y-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-              <div className="flex items-center justify-between gap-2">
+            <div
+              ref={garageCardRef}
+              onMouseMove={handleGarageCardMouseMove}
+              className="revisa-spotlight-card rounded-xl border border-white/[0.08] bg-white/[0.035] p-3 space-y-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors duration-200 hover:border-white/[0.14]"
+            >
+              <div className="relative z-10 flex items-center justify-between gap-2">
                 <span className="font-mono-tech text-[9.5px] uppercase tracking-[0.15em] text-slate-400">
                   Garagem ativa
                 </span>
                 <span
                   className={`inline-flex items-center gap-1.5 font-mono-tech text-[9.5px] uppercase tracking-[0.12em] ${statusLabelClass}`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`h-1.5 w-1.5 rounded-full ${statusDotClass}`}
-                  />
+                  <span aria-hidden="true" className="relative flex h-1.5 w-1.5">
+                    {needsAttentionPulse ? (
+                      <span
+                        className={`absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping ${statusDotClass}`}
+                      />
+                    ) : null}
+                    <span
+                      className={`relative inline-flex h-1.5 w-1.5 rounded-full ${statusDotClass}`}
+                    />
+                  </span>
                   {statusShortLabel}
                 </span>
               </div>
 
-              <div className="font-display text-xs font-semibold text-white truncate">
+              <div className="relative z-10 font-display text-xs font-semibold text-white truncate">
                 {shellTelemetry.vehicleTitle}
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.06] font-mono-tech text-[10px] text-slate-400">
+              <div className="relative z-10 flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.06] font-mono-tech text-[10px] text-slate-400 tabular-nums">
                 <span>
                   ODO {shellTelemetry.projectedKm.toLocaleString('pt-BR')} km
                 </span>
-                <span>
-                  {shellTelemetry.plate || shellTelemetry.year}
-                </span>
+                <span>{shellTelemetry.plate || shellTelemetry.year}</span>
               </div>
             </div>
           </div>
         ) : null}
 
-        {/* Links das 5 abas */}
-        <nav className="relative z-10 flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        {/* Links das 5 abas com Pílula + Barra Lateral Deslizante */}
+        <nav className="relative z-10 flex-1 px-3 py-4 overflow-y-auto">
           <div className="px-2.5 pb-1.5 font-mono-tech text-[9.5px] uppercase tracking-[0.16em] text-slate-500">
             Navegação
           </div>
-          {NAV_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const showAlertBadge =
-              tab.id === 'maintenance' &&
-              (shellTelemetry?.attentionCount ?? 0) > 0;
-            return (
-              <NavLink
-                key={tab.id}
-                to={tab.path}
-                end={tab.path === '/'}
-                className={({ isActive }) =>
-                  `group relative flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
-                    isActive
-                      ? 'bg-white/[0.08] text-white font-semibold border border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] font-medium border border-transparent'
-                  }`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    {/* Barra lateral luminosa no item ativo */}
-                    {isActive ? (
-                      <span
-                        aria-hidden="true"
-                        className={`absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full ${
-                          tab.isAi ? 'bg-blue-400' : 'bg-emerald-400'
-                        }`}
-                      />
-                    ) : null}
+          <div className="relative space-y-1">
+            {/* Indicador deslizante único (40px altura + 4px espaço = 44px por passo) */}
+            <div
+              aria-hidden="true"
+              data-testid="sidebar-active-indicator"
+              data-active-index={activeIndex}
+              style={{ transform: `translateY(${activeIndex * 44}px)` }}
+              className="pointer-events-none absolute left-0 right-0 top-0 h-10 rounded-xl bg-white/[0.08] border border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] revisa-spring-glide"
+            >
+              <span
+                className={`absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full transition-colors duration-250 ${
+                  isAiActive
+                    ? 'bg-blue-400 shadow-[0_0_10px_rgba(96,165,250,0.65)]'
+                    : 'bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.65)]'
+                }`}
+              />
+            </div>
 
-                    <span className="flex items-center gap-3 min-w-0">
-                      <Icon
-                        aria-hidden="true"
-                        className={`h-[18px] w-[18px] shrink-0 transition-transform duration-150 ${
-                          isActive ? 'scale-105' : 'group-hover:scale-105'
-                        } ${
-                          isActive && tab.isAi
-                            ? 'text-blue-400'
-                            : isActive
-                              ? 'text-emerald-400'
-                              : 'text-slate-500 group-hover:text-slate-300'
-                        }`}
-                      />
-                      <span className="truncate">{tab.label}</span>
-                    </span>
-
-                    <span className="flex items-center gap-1.5 shrink-0">
-                      {showAlertBadge ? (
+            {NAV_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const showAlertBadge =
+                tab.id === 'maintenance' &&
+                (shellTelemetry?.attentionCount ?? 0) > 0;
+              return (
+                <NavLink
+                  key={tab.id}
+                  to={tab.path}
+                  end={tab.path === '/'}
+                  className={({ isActive }) =>
+                    `group relative z-10 flex h-10 items-center justify-between gap-2.5 rounded-xl px-3 text-[13.5px] transition-all duration-150 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+                      isActive
+                        ? 'text-white font-semibold'
+                        : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.035] font-medium'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span className="flex items-center gap-3 min-w-0">
                         <span
-                          aria-hidden="true"
-                          className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 font-mono-tech text-[10px] font-semibold ${
-                            (shellTelemetry?.overdueCount ?? 0) > 0
-                              ? 'bg-rose-500/20 text-rose-300 border border-rose-500/35'
-                              : 'bg-amber-500/20 text-amber-300 border border-amber-500/35'
+                          key={isActive ? `${tab.id}-on` : `${tab.id}-off`}
+                          className={`inline-flex shrink-0 ${
+                            isActive ? 'revisa-tab-pop' : ''
                           }`}
                         >
-                          {shellTelemetry?.attentionCount}
+                          <Icon
+                            aria-hidden="true"
+                            className={`h-[18px] w-[18px] transition-all duration-200 ${getSidebarIconHoverMotion(
+                              tab.id,
+                            )} ${
+                              isActive && tab.isAi
+                                ? 'text-blue-400'
+                                : isActive
+                                  ? 'text-emerald-400'
+                                  : 'text-slate-500 group-hover:text-slate-300'
+                            }`}
+                          />
                         </span>
-                      ) : (
-                        <span
-                          aria-hidden="true"
-                          className={`font-mono-tech text-[10px] tracking-[0.12em] ${
-                            isActive ? 'text-slate-300' : 'text-slate-600'
-                          }`}
-                        >
-                          {tab.code}
-                        </span>
-                      )}
-                    </span>
-                  </>
-                )}
-              </NavLink>
-            );
-          })}
+                        <span className="truncate">{tab.label}</span>
+                      </span>
+
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        {showAlertBadge ? (
+                          <span
+                            aria-hidden="true"
+                            className={`revisa-pill-pop inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 font-mono-tech text-[10px] font-semibold tabular-nums ${
+                              (shellTelemetry?.overdueCount ?? 0) > 0
+                                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/35'
+                                : 'bg-amber-500/20 text-amber-300 border border-amber-500/35'
+                            }`}
+                          >
+                            {shellTelemetry?.attentionCount}
+                          </span>
+                        ) : (
+                          <span
+                            aria-hidden="true"
+                            className={`font-mono-tech text-[10px] tracking-[0.12em] transition-colors duration-200 ${
+                              isActive
+                                ? 'text-slate-300'
+                                : 'text-slate-600 group-hover:text-slate-400'
+                            }`}
+                          >
+                            {tab.code}
+                          </span>
+                        )}
+                      </span>
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
+          </div>
         </nav>
 
         {/* Rodapé da barra lateral: Tema + Conta/Logout */}
@@ -247,9 +322,9 @@ export function AppShell() {
                 onClick={() => void logout()}
                 aria-label="Sair da conta"
                 title="Sair da conta"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/15 active:scale-90 transition-all duration-150 cursor-pointer"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               </button>
             </div>
           ) : (
@@ -262,14 +337,24 @@ export function AppShell() {
       </aside>
 
       {/* ==================================================================== */}
-      {/* CABEÇALHO SUPERIOR — Mobile (< 768px)                                 */}
+      {/* CABEÇALHO SUPERIOR SCROLL-AWARE — Mobile (< 768px)                    */}
       {/* ==================================================================== */}
-      <header className="md:hidden sticky top-0 z-30 revisa-glass border-b border-line">
+      <header
+        data-scrolled={scrolled ? 'true' : 'false'}
+        className={`md:hidden sticky top-0 z-30 revisa-glass border-b transition-all duration-200 ${
+          scrolled
+            ? 'border-line-strong shadow-[0_8px_24px_-14px_rgba(13,16,21,0.28)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.75)]'
+            : 'border-line shadow-none'
+        }`}
+      >
         <div className="flex items-center justify-between h-14 px-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <BrandLogo size={30} />
             <div className="min-w-0">
-              <div className="font-display text-[15px] font-bold tracking-tight text-ink leading-tight truncate">
+              <div
+                key={`mobile-title-${activeTab.id}`}
+                className="revisa-title-swap font-display text-[15px] font-bold tracking-tight text-ink leading-tight truncate"
+              >
                 {activeTab.label}
               </div>
               <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-ink-muted leading-tight truncate mt-0.5">
@@ -279,13 +364,22 @@ export function AppShell() {
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             {shellTelemetry ? (
               <span
                 aria-hidden="true"
-                className={`h-2 w-2 rounded-full ${statusDotClass}`}
                 title={statusShortLabel}
-              />
+                className="relative flex h-2 w-2"
+              >
+                {needsAttentionPulse ? (
+                  <span
+                    className={`absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping ${statusDotClass}`}
+                  />
+                ) : null}
+                <span
+                  className={`relative inline-flex h-2 w-2 rounded-full ${statusDotClass}`}
+                />
+              </span>
             ) : null}
             <ThemeToggle variant="icon" />
           </div>
@@ -304,19 +398,46 @@ export function AppShell() {
           className="pointer-events-none fixed inset-0 md:left-68 lg:left-72 z-0 revisa-canvas-grid opacity-30 [mask-image:radial-gradient(ellipse_at_top,black_10%,transparent_75%)]"
         />
         <div className="relative mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8 pt-5 pb-28 md:py-8">
-          <Outlet />
+          <div key={activeTab.id} className="revisa-page-enter">
+            <Outlet />
+          </div>
         </div>
       </main>
 
       {/* ==================================================================== */}
-      {/* DOCK FLUTUANTE EM VIDRO/TITÂNIO — Mobile (< 768px)                    */}
+      {/* DOCK FLUTUANTE COM INDICADOR DESLIZANTE — Mobile (< 768px)            */}
       {/* ==================================================================== */}
       <div className="md:hidden fixed bottom-0 inset-x-0 z-30 px-3 pb-safe pointer-events-none">
         <nav
           aria-label="Navegação inferior"
           className="pointer-events-auto mb-2.5 mx-auto max-w-md rounded-2xl border border-line-strong/75 revisa-glass shadow-[0_14px_34px_-12px_rgba(13,16,21,0.28)] dark:shadow-[0_18px_44px_-12px_rgba(0,0,0,0.8)] px-1.5 py-1"
         >
-          <div className="grid grid-cols-5 h-14">
+          <div className="relative grid grid-cols-5 h-14">
+            {/* Pílula + feixe superior deslizantes sob o dedo (GPU 60fps) */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+            >
+              <div
+                data-testid="mobile-dock-indicator"
+                data-active-index={activeIndex}
+                style={{ transform: `translateX(${activeIndex * 100}%)` }}
+                className="h-full w-1/5 p-0.5 revisa-spring-glide"
+              >
+                <div
+                  className={`relative h-full w-full rounded-xl transition-colors duration-250 ${
+                    isAiActive ? 'bg-ai-soft' : 'bg-brand-soft'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-1/2 -translate-x-1/2 h-[2px] w-6 rounded-full transition-colors duration-250 ${
+                      isAiActive ? 'bg-ai' : 'bg-brand'
+                    }`}
+                  />
+                </div>
+              </div>
+            </div>
+
             {NAV_TABS.map((tab) => {
               const Icon = tab.icon;
               const showMobileAlertDot =
@@ -328,42 +449,48 @@ export function AppShell() {
                   to={tab.path}
                   end={tab.path === '/'}
                   className={({ isActive }) =>
-                    `relative flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[10px] transition-all duration-150 focus-visible:outline-2 focus-visible:outline-brand ${
+                    `relative z-10 flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[10px] transition-all duration-150 active:scale-90 focus-visible:outline-2 focus-visible:outline-brand ${
                       isActive
                         ? tab.isAi
-                          ? 'bg-ai-soft text-ai-soft-text font-semibold'
-                          : 'bg-brand-soft text-brand-soft-text font-semibold'
+                          ? 'text-ai-soft-text font-semibold'
+                          : 'text-brand-soft-text font-semibold'
                         : 'text-ink-muted hover:text-ink-secondary font-medium'
                     }`
                   }
                 >
                   {({ isActive }) => (
                     <>
-                      {isActive ? (
-                        <span
-                          aria-hidden="true"
-                          className={`absolute top-0.5 h-[2px] w-6 rounded-full ${
-                            tab.isAi ? 'bg-ai' : 'bg-brand'
-                          }`}
-                        />
-                      ) : null}
                       <span className="relative">
-                        <Icon
-                          aria-hidden="true"
-                          className={`h-[19px] w-[19px] transition-transform duration-150 ${
-                            isActive ? 'scale-105' : ''
+                        <span
+                          key={isActive ? `m-${tab.id}-on` : `m-${tab.id}-off`}
+                          className={`inline-flex ${
+                            isActive ? 'revisa-tab-pop' : ''
                           }`}
-                          strokeWidth={isActive ? 2.25 : 1.85}
-                        />
+                        >
+                          <Icon
+                            aria-hidden="true"
+                            className={`h-[19px] w-[19px] transition-transform duration-150 ${
+                              isActive ? 'scale-105' : ''
+                            }`}
+                            strokeWidth={isActive ? 2.25 : 1.85}
+                          />
+                        </span>
                         {showMobileAlertDot ? (
                           <span
                             aria-hidden="true"
-                            className={`absolute -top-0.5 -right-1 h-2 w-2 rounded-full ring-2 ring-[var(--bg-surface)] ${
-                              (shellTelemetry?.overdueCount ?? 0) > 0
-                                ? 'bg-rose-500'
-                                : 'bg-amber-500'
-                            }`}
-                          />
+                            className="absolute -top-0.5 -right-1 flex h-2 w-2"
+                          >
+                            {(shellTelemetry?.overdueCount ?? 0) > 0 ? (
+                              <span className="absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75 animate-ping" />
+                            ) : null}
+                            <span
+                              className={`relative inline-flex h-2 w-2 rounded-full ring-2 ring-[var(--bg-surface)] ${
+                                (shellTelemetry?.overdueCount ?? 0) > 0
+                                  ? 'bg-rose-500'
+                                  : 'bg-amber-500'
+                              }`}
+                            />
+                          </span>
                         ) : null}
                       </span>
                       <span className="truncate max-w-full leading-none">

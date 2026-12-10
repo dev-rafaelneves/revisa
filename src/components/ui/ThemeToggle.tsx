@@ -53,17 +53,36 @@ export function ThemeToggle({
   }
 
   const isCockpit = surface === 'cockpit';
+  const activeIndex = Math.max(
+    0,
+    OPTIONS.findIndex((opt) => opt.value === preference),
+  );
 
   return (
     <div
       role="radiogroup"
       aria-label="Preferência de tema"
-      className={`grid grid-cols-3 gap-1 rounded-xl border p-1 ${
+      className={`relative grid grid-cols-3 rounded-xl border p-1 ${
         isCockpit
           ? 'border-white/[0.08] bg-white/[0.03]'
           : 'border-line bg-surface-subtle'
       } ${className}`}
     >
+      {/* Thumb deslizante estilo Apple HIG / Polestar */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-1"
+      >
+        <div
+          style={{ transform: `translateX(${activeIndex * 100}%)` }}
+          className={`h-full w-1/3 rounded-lg revisa-spring-glide ${
+            isCockpit
+              ? 'bg-white/[0.12] border border-white/[0.12] shadow-xs'
+              : 'bg-surface border border-line shadow-xs'
+          }`}
+        />
+      </div>
+
       {OPTIONS.map(({ value, label, icon: Icon }) => {
         const active = preference === value;
         return (
@@ -73,14 +92,14 @@ export function ThemeToggle({
             role="radio"
             aria-checked={active}
             onClick={() => setPreference(value)}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors duration-200 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
               isCockpit
                 ? active
-                  ? 'bg-white/[0.12] text-white border border-white/[0.12] shadow-xs'
-                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  ? 'text-white'
+                  : 'text-slate-400 hover:text-slate-200'
                 : active
-                  ? 'bg-surface text-ink shadow-xs border border-line'
-                  : 'text-ink-secondary hover:text-ink border border-transparent'
+                  ? 'text-ink'
+                  : 'text-ink-secondary hover:text-ink'
             }`}
           >
             <Icon className="h-3.5 w-3.5 shrink-0" />

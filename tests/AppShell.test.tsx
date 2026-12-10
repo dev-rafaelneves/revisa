@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { DEFAULT_OWNER_SETTINGS } from '../src/domain/types';
@@ -187,5 +187,34 @@ describe('AppShell responsivo e navegação entre as 5 abas', () => {
     await user.click(within(dialog).getByRole('button', { name: /fechar modal/i }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(document.body.style.overflow).toBe('');
+  });
+
+  it('desliza indicadores da sidebar e do dock mobile e eleva o cabeçalho ao rolar', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+
+    const sidebarIndicator = screen.getByTestId('sidebar-active-indicator');
+    const mobileIndicator = screen.getByTestId('mobile-dock-indicator');
+    expect(sidebarIndicator).toHaveAttribute('data-active-index', '0');
+    expect(mobileIndicator).toHaveAttribute('data-active-index', '0');
+
+    const mobileNav = screen.getByRole('navigation', {
+      name: /navegação inferior/i,
+    });
+    await user.click(within(mobileNav).getByRole('link', { name: 'Copiloto' }));
+    expect(sidebarIndicator).toHaveAttribute('data-active-index', '3');
+    expect(mobileIndicator).toHaveAttribute('data-active-index', '3');
+    expect(mobileIndicator).toHaveStyle({ transform: 'translateX(300%)' });
+
+    const header = document.querySelector('header');
+    expect(header).toHaveAttribute('data-scrolled', 'false');
+
+    Object.defineProperty(window, 'scrollY', {
+      value: 48,
+      writable: true,
+      configurable: true,
+    });
+    fireEvent.scroll(window);
+    expect(header).toHaveAttribute('data-scrolled', 'true');
   });
 });
