@@ -364,6 +364,51 @@
   }
 }
 
+@keyframes revisaStepForward {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes revisaStepBackward {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes revisaChecklistPop {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes revisaValueFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.16);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
 .revisa-enter {
   animation: revisaFadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -419,6 +464,23 @@
 
 .revisa-scan-shimmer {
   animation: revisaScanShimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.revisa-step-forward {
+  animation: revisaStepForward 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.revisa-step-backward {
+  animation: revisaStepBackward 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.revisa-checklist-pop {
+  animation: revisaChecklistPop 0.32s cubic-bezier(0.22, 1, 0.36, 1)
+    calc(var(--item-index, 0) * 24ms) both;
+}
+
+.revisa-value-flash {
+  animation: revisaValueFlash 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Reflexo especular diagonal no botão primário usinado */
@@ -494,7 +556,11 @@
   .revisa-pill-pop,
   .revisa-ignition-pulse,
   .revisa-ignition-bar,
-  .revisa-scan-shimmer {
+  .revisa-scan-shimmer,
+  .revisa-step-forward,
+  .revisa-step-backward,
+  .revisa-checklist-pop,
+  .revisa-value-flash {
     animation: none;
   }
 

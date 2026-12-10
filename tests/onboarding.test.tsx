@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import {
@@ -351,5 +351,58 @@ describe('Passo 5 — Onboarding do Veículo (FIPE + Odômetro/Docs + Plano IA/C
       }),
     ).toBeInTheDocument();
     expect(mockGenerateMaintenancePlanWithAI).not.toHaveBeenCalled();
+  });
+
+  it('suporta estado reativo na lateral Cockpit e Drag & Drop / remoção do PDF no Passo 3', async () => {
+    const user = userEvent.setup();
+    render(<OnboardingHarness initialPath="/onboarding" />);
+
+    const sidebar = screen.getByLabelText(
+      /resumo ao vivo da configuração do veículo/i,
+    );
+    expect(sidebar).toHaveAttribute('data-onboarding-state', 'idle');
+
+    // Tenta avançar sem preencher veículo -> sidebar entra em estado de erro
+    await user.click(
+      screen.getByRole('button', { name: /continuar para odômetro/i }),
+    );
+    expect(sidebar).toHaveAttribute('data-onboarding-state', 'error');
+
+    // Preenche manual -> sidebar vai para ready
+    await user.click(screen.getByRole('button', { name: /preencher manual/i }));
+    await user.type(screen.getByLabelText(/^marca$/i), 'Fiat');
+    await user.type(screen.getByLabelText(/^modelo$/i), 'Pulse Turbo');
+    expect(sidebar).toHaveAttribute('data-onboarding-state', 'ready');
+
+    // Avança para Passo 2 e depois Passo 3
+    await user.click(
+      screen.getByRole('button', { name: /continuar para odômetro/i }),
+    );
+    await user.type(screen.getByLabelText(/odômetro atual/i), '22000');
+    await user.click(
+      screen.getByRole('button', { name: /montar plano de revisões/i }),
+    );
+
+    // Drag & Drop de PDF válido no dropzone do Passo 3
+    const dropzone = screen.getByTestId('pdf-dropzone');
+    const pdfFile = new File(['%PDF-1.4 fake manual'], 'manual-pulse.pdf', {
+      type: 'application/pdf',
+    });
+    fireEvent.dragOver(dropzone, { dataTransfer: { files: [pdfFile] } });
+    expect(
+      screen.getByText(/solte o pdf do manual aqui/i),
+    ).toBeInTheDocument();
+
+    fireEvent.drop(dropzone, { dataTransfer: { files: [pdfFile] } });
+    expect(screen.getByText('manual-pulse.pdf')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /extrair do manual pdf com ia/i }),
+    ).toBeInTheDocument();
+
+    // Remove o PDF anexado pelo botão de remoção rápida
+    await user.click(
+      screen.getByRole('button', { name: /remover pdf anexado/i }),
+    );
+    expect(screen.queryByText('manual-pulse.pdf')).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ChangeEvent,
+  type DragEvent,
+} from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -16,6 +23,7 @@ import {
   ShieldCheck,
   Sparkles,
   Wrench,
+  X,
 } from 'lucide-react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { OnboardingCockpitSidebar } from '../components/onboarding/OnboardingCockpitSidebar';
@@ -88,6 +96,13 @@ export function OnboardingPage() {
   const allowWithExistingVehicle = searchParams.get('novo') === '1';
 
   const [step, setStep] = useState<WizardStep>(1);
+  const [stepDirection, setStepDirection] = useState<'forward' | 'backward'>(
+    'forward',
+  );
+  const [isShaking, setIsShaking] = useState(false);
+  const [monthlyFlash, setMonthlyFlash] = useState(false);
+  const [isDraggingPdf, setIsDraggingPdf] = useState(false);
+  const [planRenderVersion, setPlanRenderVersion] = useState(0);
 
   // Passo 1 — FIPE / Manual
   const [manualEntryMode, setManualEntryMode] = useState(false);
@@ -270,13 +285,57 @@ export function OnboardingPage() {
     }
   }
 
+  function triggerShake() {
+    setIsShaking(false);
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.requestAnimationFrame === 'function'
+    ) {
+      window.requestAnimationFrame(() => setIsShaking(true));
+    } else {
+      setIsShaking(true);
+    }
+  }
+
+  function showStepError(message: string) {
+    setStepError(message);
+    triggerShake();
+  }
+
+  function goToStep(nextStep: WizardStep) {
+    setStepDirection(nextStep >= step ? 'forward' : 'backward');
+    setStepError(null);
+    setStep(nextStep);
+  }
+
+  function handleSelectMonthlyPreset(km: number) {
+    setMonthlyKmInput(String(km));
+    setStepError(null);
+    setMonthlyFlash(false);
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.requestAnimationFrame === 'function'
+    ) {
+      window.requestAnimationFrame(() => setMonthlyFlash(true));
+    } else {
+      setMonthlyFlash(true);
+    }
+  }
+
+  function formatPdfSize(bytes: number): string {
+    if (bytes >= 1024 * 1024) {
+      return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+    }
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
   function handleNextFromStep1() {
     setStepError(null);
     const parsedYear = Number(yearValue);
     const maxYear = new Date().getFullYear() + 2;
 
     if (!brandName.trim() || !modelName.trim()) {
-      setStepError(
+      showStepError(
         manualEntryMode
           ? 'Informe a marca e o modelo do seu veículo.'
           : 'Selecione a marca, o modelo e o ano pela Tabela FIPE (ou use preenchimento manual).',
@@ -285,11 +344,11 @@ export function OnboardingPage() {
     }
 
     if (!Number.isInteger(parsedYear) || parsedYear < 1950 || parsedYear > maxYear) {
-      setStepError(`Informe um ano válido entre 1950 e ${maxYear}.`);
+      showStepError(`Informe um ano válido entre 1950 e ${maxYear}.`);
       return;
     }
 
-    setStep(2);
+    goToStep(2);
   }
 
   function handleNextFromStep2() {
@@ -298,12 +357,12 @@ export function OnboardingPage() {
     const monthly = Number(monthlyKmInput);
 
     if (odometerInput.trim() === '' || !Number.isFinite(km) || km < 0) {
-      setStepError('Informe a quilometragem atual do odômetro (número ≥ 0).');
+      showStepError('Informe a quilometragem atual do odômetro (número ≥ 0).');
       return;
     }
 
     if (!Number.isFinite(monthly) || monthly <= 0) {
-      setStepError('Informe uma estimativa mensal válida em km/mês.');
+      showStepError('Informe uma estimativa mensal válida em km/mês.');
       return;
     }
 
@@ -322,34 +381,62 @@ export function OnboardingPage() {
       });
       setDraftPlan(initialDraft);
       setPlanOrigin('template');
+      setPlanRenderVersion((v) => v + 1);
     }
 
-    setStep(3);
+    goToStep(3);
   }
 
-  function handleManualPdfChange(e: ChangeEvent<HTMLInputElement>) {
+  function applyManualPdfFile(file: File | null) {
     setStepError(null);
-    const file = e.target.files?.[0] ?? null;
     if (!file) {
       setManualPdfFile(null);
       return;
     }
-    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      setStepError('Selecione um arquivo no formato PDF (.pdf).');
+    if (
+      file.type !== 'application/pdf' &&
+      !file.name.toLowerCase().endsWith('.pdf')
+    ) {
+      showStepError('Selecione um arquivo no formato PDF (.pdf).');
       return;
     }
     if (file.size > MAX_MANUAL_PDF_BYTES) {
-      setStepError('O PDF do manual deve ter no máximo 15 MB.');
+      showStepError('O PDF do manual deve ter no máximo 15 MB.');
       return;
     }
     setManualPdfFile(file);
+  }
+
+  function handleManualPdfChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0] ?? null;
+    applyManualPdfFile(file);
+  }
+
+  function handlePdfDragOver(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    if (!isDraggingPdf) setIsDraggingPdf(true);
+  }
+
+  function handlePdfDragLeave(event: DragEvent<HTMLDivElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsDraggingPdf(false);
+    }
+  }
+
+  function handlePdfDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDraggingPdf(false);
+    const file = event.dataTransfer.files?.[0] ?? null;
+    if (file) {
+      applyManualPdfFile(file);
+    }
   }
 
   async function handleGenerateWithAI() {
     setStepError(null);
     const apiKey = (inlineGeminiKey.trim() || effectiveSavedGeminiKey).trim();
     if (!apiKey) {
-      setStepError(
+      showStepError(
         'Cole sua chave gratuita do Google Gemini abaixo ou continue usando o plano curado.',
       );
       return;
@@ -383,6 +470,7 @@ export function OnboardingPage() {
       setDraftPlan(merged);
       setPlanModelUsed(aiResult.model);
       setPlanOrigin(pdfBase64 ? 'ai_pdf' : 'ai_fipe');
+      setPlanRenderVersion((v) => v + 1);
 
       // Persiste chave caso o usuário tenha digitado inline no onboarding
       if (inlineGeminiKey.trim()) {
@@ -395,7 +483,7 @@ export function OnboardingPage() {
         }
       }
     } catch (err) {
-      setStepError(
+      showStepError(
         err instanceof Error
           ? `${err.message} Você pode tentar novamente ou salvar com o plano preventivo curado.`
           : 'Não foi possível gerar o plano com IA agora.',
@@ -421,6 +509,7 @@ export function OnboardingPage() {
     setDraftPlan(items);
     setPlanModelUsed(null);
     setPlanOrigin('template');
+    setPlanRenderVersion((v) => v + 1);
   }
 
   function toggleDraftItem(draftId: string) {
@@ -437,11 +526,11 @@ export function OnboardingPage() {
 
   async function handleCompleteOnboarding() {
     if (!user?.uid) {
-      setStepError('Sessão expirada. Faça login novamente.');
+      showStepError('Sessão expirada. Faça login novamente.');
       return;
     }
     if (selectedCount === 0) {
-      setStepError('Selecione ao menos 1 item para criar seu cronograma.');
+      showStepError('Selecione ao menos 1 item para criar seu cronograma.');
       return;
     }
 
@@ -515,7 +604,7 @@ export function OnboardingPage() {
 
       navigate('/', { replace: true });
     } catch (err) {
-      setStepError(
+      showStepError(
         err instanceof Error
           ? `Não foi possível salvar seu veículo: ${err.message}`
           : 'Erro ao salvar no Firestore.',
@@ -562,6 +651,9 @@ export function OnboardingPage() {
         monthlyKmInput={monthlyKmInput}
         selectedPlanCount={selectedCount}
         planOrigin={planOrigin}
+        isGeneratingPlan={generatingPlan}
+        isSaving={savingAll}
+        hasError={Boolean(stepError)}
       />
 
       {/* Área Principal do Configurador */}
@@ -609,6 +701,31 @@ export function OnboardingPage() {
               <ThemeToggle variant="icon" />
             </div>
           </div>
+
+          {/* Barra de progresso fina na base do cabeçalho (mobile + desktop) */}
+          <div
+            aria-hidden="true"
+            className="relative h-[2px] w-full overflow-hidden bg-line/60"
+          >
+            {generatingPlan || savingAll ? (
+              <div
+                className={`h-full w-1/2 revisa-scan-shimmer ${
+                  generatingPlan
+                    ? 'bg-gradient-to-r from-transparent via-blue-500 to-transparent'
+                    : 'bg-gradient-to-r from-transparent via-emerald-500 to-transparent'
+                }`}
+              />
+            ) : (
+              <div
+                style={{
+                  width: `${step === 1 ? 33.33 : step === 2 ? 66.66 : 100}%`,
+                }}
+                className={`h-full transition-all duration-500 ease-out ${
+                  stepError ? 'bg-rose-500' : 'bg-brand'
+                }`}
+              />
+            )}
+          </div>
         </header>
 
         <main className="relative z-10 w-full max-w-2xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-5">
@@ -623,7 +740,7 @@ export function OnboardingPage() {
               return (
                 <li
                   key={item.step}
-                  className={`rounded-xl border px-3 py-2.5 flex items-center gap-2.5 text-xs transition-all ${
+                  className={`rounded-xl border px-3 py-2.5 flex items-center gap-2.5 text-xs transition-all duration-300 ${
                     current
                       ? 'border-brand/60 bg-surface text-ink font-semibold shadow-xs'
                       : done
@@ -632,7 +749,7 @@ export function OnboardingPage() {
                   }`}
                 >
                   <span
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md font-mono-tech text-[10px] font-semibold ${
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md font-mono-tech text-[10px] font-semibold transition-colors duration-300 ${
                       done
                         ? 'bg-[var(--status-ok-dot)] text-white'
                         : current
@@ -640,7 +757,13 @@ export function OnboardingPage() {
                           : 'bg-surface-subtle text-ink-muted'
                     }`}
                   >
-                    {done ? <Check className="h-3 w-3" /> : `0${item.step}`}
+                    {done ? (
+                      <span className="inline-flex items-center justify-center revisa-icon-swap">
+                        <Check className="h-3 w-3" />
+                      </span>
+                    ) : (
+                      `0${item.step}`
+                    )}
                   </span>
                   <span className="truncate">{item.short}</span>
                 </li>
@@ -651,18 +774,30 @@ export function OnboardingPage() {
           {stepError ? (
             <div
               role="alert"
-              className="rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3.5 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2.5"
+              className="rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3.5 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2.5 revisa-alert-reveal"
             >
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{stepError}</span>
             </div>
           ) : null}
 
-          {/* ================================================================ */}
-          {/* PASSO 1: SELEÇÃO DO VEÍCULO (FIPE OU MANUAL)                      */}
-          {/* ================================================================ */}
-          {step === 1 ? (
-            <Card elevated className="p-5 sm:p-7 space-y-6 revisa-enter-delay-1">
+          <div
+            onAnimationEnd={() => setIsShaking(false)}
+            className={isShaking ? 'revisa-shake' : undefined}
+          >
+            <div
+              key={`wizard-step-${step}`}
+              className={
+                stepDirection === 'forward'
+                  ? 'revisa-step-forward'
+                  : 'revisa-step-backward'
+              }
+            >
+              {/* ================================================================ */}
+              {/* PASSO 1: SELEÇÃO DO VEÍCULO (FIPE OU MANUAL)                      */}
+              {/* ================================================================ */}
+              {step === 1 ? (
+                <Card elevated className="p-5 sm:p-7 space-y-6">
               <CardHeader
                 eyebrow="Etapa 01 // Identificação"
                 title="Qual é o seu carro?"
@@ -700,13 +835,14 @@ export function OnboardingPage() {
               ) : null}
 
               {!manualEntryMode ? (
-                <div className="space-y-4">
+                <div key="mode-fipe" className="space-y-4 revisa-alert-reveal">
                   {/* Marca FIPE */}
                   <Select
                     id="fipe-brand"
                     label="Marca (FIPE)"
                     value={selectedBrandId}
                     disabled={loadingBrands}
+                    loading={loadingBrands}
                     onChange={(e) => void handleSelectBrand(e.target.value)}
                     rightHeaderSlot={
                       brands.length > 15 ? (
@@ -718,7 +854,7 @@ export function OnboardingPage() {
                             onChange={(e) => setBrandSearch(e.target.value)}
                             placeholder="Filtrar marca..."
                             aria-label="Filtrar marca FIPE"
-                            className="w-full h-7 rounded-lg border border-line bg-surface-subtle pl-7 pr-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand"
+                            className="w-full h-7 rounded-lg border border-line bg-surface-subtle pl-7 pr-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand transition-colors"
                           />
                         </div>
                       ) : null
@@ -742,6 +878,7 @@ export function OnboardingPage() {
                     label="Modelo (FIPE)"
                     value={selectedModelId}
                     disabled={!selectedBrandId || loadingModels}
+                    loading={loadingModels}
                     onChange={(e) => void handleSelectModel(e.target.value)}
                     rightHeaderSlot={
                       models.length > 15 ? (
@@ -753,7 +890,7 @@ export function OnboardingPage() {
                             onChange={(e) => setModelSearch(e.target.value)}
                             placeholder="Filtrar modelo..."
                             aria-label="Filtrar modelo FIPE"
-                            className="w-full h-7 rounded-lg border border-line bg-surface-subtle pl-7 pr-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand"
+                            className="w-full h-7 rounded-lg border border-line bg-surface-subtle pl-7 pr-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand transition-colors"
                           />
                         </div>
                       ) : null
@@ -779,6 +916,7 @@ export function OnboardingPage() {
                     label="Ano / Combustível (FIPE)"
                     value={selectedYearId}
                     disabled={!selectedModelId || loadingYears}
+                    loading={loadingYears}
                     onChange={(e) => void handleSelectYear(e.target.value)}
                   >
                     <option value="">
@@ -796,12 +934,12 @@ export function OnboardingPage() {
                   </Select>
 
                   {loadingDetail ? (
-                    <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-subtle/60 px-3.5 py-2.5 text-xs text-ink-secondary">
+                    <div className="revisa-alert-reveal flex items-center gap-2 rounded-xl border border-line bg-surface-subtle/60 px-3.5 py-2.5 text-xs text-ink-secondary">
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
                       <span>Consultando ficha técnica FIPE...</span>
                     </div>
                   ) : fipeDetail ? (
-                    <div className="rounded-xl border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="revisa-alert-reveal rounded-xl border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] p-4 flex flex-wrap items-center justify-between gap-3">
                       <div className="space-y-0.5 min-w-0">
                         <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[var(--status-ok-text)]">
                           Ficha FIPE validada
@@ -815,7 +953,7 @@ export function OnboardingPage() {
                         </div>
                       </div>
                       {fipeDetail.priceFormatted ? (
-                        <span className="rounded-xl bg-surface px-3 py-1.5 font-mono-tech text-xs font-semibold text-ink border border-line shadow-xs">
+                        <span className="revisa-pill-pop rounded-xl bg-surface px-3 py-1.5 font-mono-tech text-xs font-semibold text-ink border border-line shadow-xs">
                           {fipeDetail.priceFormatted}
                         </span>
                       ) : null}
@@ -823,7 +961,10 @@ export function OnboardingPage() {
                   ) : null}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div
+                  key="mode-manual"
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 revisa-alert-reveal"
+                >
                   <Input
                     id="manual-brand"
                     label="Marca"
@@ -922,7 +1063,7 @@ export function OnboardingPage() {
           {/* PASSO 2: ODÔMETRO, USO MENSAL E DOCUMENTOS FIXOS                 */}
           {/* ================================================================ */}
           {step === 2 ? (
-            <Card elevated className="p-5 sm:p-7 space-y-6 revisa-enter-delay-1">
+            <Card elevated className="p-5 sm:p-7 space-y-6">
               <CardHeader
                 eyebrow="Etapa 02 // Telemetria & Prazos"
                 title="Quilometragem e vencimentos fixos"
@@ -957,11 +1098,14 @@ export function OnboardingPage() {
                   inputMode="numeric"
                   min={1}
                   value={monthlyKmInput}
+                  onAnimationEnd={() => setMonthlyFlash(false)}
                   onChange={(e) => {
                     setMonthlyKmInput(e.target.value);
                     setStepError(null);
                   }}
-                  className="font-mono-tech text-base font-semibold"
+                  className={`font-mono-tech text-base font-semibold ${
+                    monthlyFlash ? 'revisa-value-flash' : ''
+                  }`}
                 />
               </div>
 
@@ -976,15 +1120,23 @@ export function OnboardingPage() {
                       <button
                         key={preset.km}
                         type="button"
-                        onClick={() => setMonthlyKmInput(String(preset.km))}
-                        className={`rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
+                        onClick={() => handleSelectMonthlyPreset(preset.km)}
+                        className={`rounded-xl border px-3 py-2.5 text-left transition-all duration-200 active:scale-[0.97] hover:-translate-y-0.5 cursor-pointer ${
                           active
                             ? 'border-brand bg-brand-soft text-brand-soft-text shadow-xs'
                             : 'border-line bg-surface-subtle/70 text-ink-secondary hover:border-line-strong hover:text-ink'
                         }`}
                       >
-                        <div className="font-mono-tech text-xs font-semibold">
-                          {preset.label}
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-mono-tech text-xs font-semibold">
+                            {preset.label}
+                          </span>
+                          {active ? (
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 rounded-full bg-brand revisa-pill-pop"
+                            />
+                          ) : null}
                         </div>
                         <div className="text-[11px] opacity-80 mt-0.5 truncate">
                           {preset.hint}
@@ -1051,10 +1203,7 @@ export function OnboardingPage() {
               <div className="flex items-center justify-between gap-3 pt-4 border-t border-line">
                 <Button
                   variant="secondary"
-                  onClick={() => {
-                    setStepError(null);
-                    setStep(1);
-                  }}
+                  onClick={() => goToStep(1)}
                   leftIcon={<ArrowLeft aria-hidden="true" className="h-4 w-4" />}
                 >
                   Voltar
@@ -1075,29 +1224,56 @@ export function OnboardingPage() {
           {/* PASSO 3: GERAÇÃO DO PLANO (IA GEMINI / PDF / TEMPLATE CURADO)     */}
           {/* ================================================================ */}
           {step === 3 ? (
-            <div className="space-y-5 revisa-enter-delay-1">
-              <Card elevated className="p-5 sm:p-6 space-y-5">
+            <div className="space-y-5">
+              <Card
+                elevated
+                className={`relative overflow-hidden p-5 sm:p-6 space-y-5 transition-colors duration-300 ${
+                  generatingPlan ? 'border-ai/45' : ''
+                }`}
+              >
+                {generatingPlan ? (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] overflow-hidden bg-ai/15"
+                  >
+                    <div className="h-full w-1/2 bg-gradient-to-r from-transparent via-blue-500 to-emerald-400 revisa-scan-shimmer" />
+                  </div>
+                ) : null}
+
                 <CardHeader
                   eyebrow="Etapa 03 // Inteligência Preventiva"
                   title="Personalizar plano com IA (opcional)"
                   subtitle="O Gemini cria um plano específico para o seu modelo ou extrai os prazos direto do PDF do manual."
                   icon={
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-ai-soft text-ai">
-                      <Sparkles className="h-5 w-5" />
+                    <div
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-ai-soft text-ai transition-transform duration-300 ${
+                        generatingPlan ? 'scale-105' : ''
+                      }`}
+                    >
+                      <Sparkles
+                        className={`h-5 w-5 ${
+                          generatingPlan ? 'animate-pulse' : ''
+                        }`}
+                      />
                     </div>
                   }
                   action={
                     planOrigin ? (
-                      <StatusBadge
-                        tone={planOrigin === 'template' ? 'info' : 'ok'}
-                        label={
-                          planOrigin === 'ai_pdf'
-                            ? 'IA + Manual PDF'
-                            : planOrigin === 'ai_fipe'
-                              ? 'IA FIPE'
-                              : 'Plano Curado'
-                        }
-                      />
+                      <span
+                        key={`origin-${planOrigin}`}
+                        className="inline-flex revisa-pill-pop"
+                      >
+                        <StatusBadge
+                          tone={planOrigin === 'template' ? 'info' : 'ok'}
+                          label={
+                            planOrigin === 'ai_pdf'
+                              ? 'IA + Manual PDF'
+                              : planOrigin === 'ai_fipe'
+                                ? 'IA FIPE'
+                                : 'Plano Curado'
+                          }
+                        />
+                      </span>
                     ) : null
                   }
                 />
@@ -1115,33 +1291,80 @@ export function OnboardingPage() {
                   />
                 ) : null}
 
-                {/* Upload opcional do PDF do Manual */}
-                <div className="rounded-xl border border-dashed border-line-strong bg-surface-subtle/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                {/* Upload opcional do PDF do Manual com Drag & Drop tátil */}
+                <div
+                  data-testid="pdf-dropzone"
+                  onDragEnter={handlePdfDragOver}
+                  onDragOver={handlePdfDragOver}
+                  onDragLeave={handlePdfDragLeave}
+                  onDrop={handlePdfDrop}
+                  className={`rounded-xl border border-dashed p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-200 ${
+                    isDraggingPdf
+                      ? 'border-ai bg-ai-soft/70 scale-[1.01] shadow-sm'
+                      : manualPdfFile
+                        ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)]/60'
+                        : 'border-line-strong bg-surface-subtle/60 hover:border-ai/60'
+                  }`}
+                >
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ai">
-                      <FileUp className="h-4 w-4" />
+                    <div
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors duration-200 ${
+                        manualPdfFile
+                          ? 'border-[var(--status-ok-border)] bg-surface text-[var(--status-ok-text)]'
+                          : 'border-line bg-surface text-ai'
+                      }`}
+                    >
+                      <span
+                        key={manualPdfFile ? 'pdf-ok' : 'pdf-idle'}
+                        className="inline-flex items-center justify-center revisa-icon-swap"
+                      >
+                        {manualPdfFile ? (
+                          <CheckCircle2 className="h-4 w-4" />
+                        ) : (
+                          <FileUp className="h-4 w-4" />
+                        )}
+                      </span>
                     </div>
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-ink truncate">
-                        {manualPdfFile
-                          ? manualPdfFile.name
-                          : 'Anexar PDF do manual do proprietário (opcional)'}
+                        {isDraggingPdf
+                          ? 'Solte o PDF do manual aqui'
+                          : manualPdfFile
+                            ? manualPdfFile.name
+                            : 'Anexar ou arrastar PDF do manual (opcional)'}
                       </div>
                       <p className="text-[11px] text-ink-secondary mt-0.5">
-                        Até 15 MB • A IA extrai os intervalos oficiais do seu
-                        manual.
+                        {manualPdfFile ? (
+                          <span className="font-mono-tech text-[var(--status-ok-text)]">
+                            PDF pronto • {formatPdfSize(manualPdfFile.size)}
+                          </span>
+                        ) : (
+                          'Até 15 MB • A IA extrai os intervalos oficiais do seu manual.'
+                        )}
                       </p>
                     </div>
                   </div>
-                  <label className="inline-flex items-center justify-center h-9 px-3.5 rounded-xl border border-line bg-surface text-xs font-semibold text-ink hover:border-line-strong hover:bg-surface-elevated transition-colors cursor-pointer shrink-0">
-                    <span>{manualPdfFile ? 'Trocar PDF' : 'Escolher PDF'}</span>
-                    <input
-                      type="file"
-                      accept="application/pdf"
-                      onChange={handleManualPdfChange}
-                      className="sr-only"
-                    />
-                  </label>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {manualPdfFile ? (
+                      <button
+                        type="button"
+                        aria-label="Remover PDF anexado"
+                        onClick={() => setManualPdfFile(null)}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface text-ink-muted hover:text-ink hover:border-line-strong active:scale-95 transition-all cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                    <label className="inline-flex items-center justify-center h-9 px-3.5 rounded-xl border border-line bg-surface text-xs font-semibold text-ink hover:border-line-strong hover:bg-surface-elevated active:scale-[0.97] transition-all cursor-pointer shrink-0">
+                      <span>{manualPdfFile ? 'Trocar PDF' : 'Escolher PDF'}</span>
+                      <input
+                        type="file"
+                        accept="application/pdf"
+                        onChange={handleManualPdfChange}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap gap-2.5">
@@ -1177,7 +1400,7 @@ export function OnboardingPage() {
                 </div>
 
                 {planModelUsed ? (
-                  <div className="inline-flex items-center gap-2 rounded-lg border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-3 py-1.5 font-mono-tech text-[11px] text-[var(--status-ok-text)]">
+                  <div className="revisa-alert-reveal inline-flex items-center gap-2 rounded-lg border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-3 py-1.5 font-mono-tech text-[11px] text-[var(--status-ok-text)]">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                     <span>Plano gerado pelo modelo {planModelUsed}</span>
                   </div>
@@ -1197,65 +1420,103 @@ export function OnboardingPage() {
                   }
                 />
 
-                <div className="divide-y divide-line max-h-88 overflow-y-auto pr-1 rounded-xl border border-line bg-surface-subtle/35">
-                  {draftPlan.map((entry) => (
-                    <label
-                      key={entry.draftId}
-                      className={`py-3 px-3.5 flex items-start gap-3 cursor-pointer transition-colors ${
-                        entry.selected
-                          ? 'hover:bg-surface-subtle/70'
-                          : 'opacity-55 hover:opacity-80'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={entry.selected}
-                        onChange={() => toggleDraftItem(entry.draftId)}
-                        className="mt-1 h-4 w-4 rounded border-line accent-[var(--brand-primary)] cursor-pointer"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-ink">
-                            {entry.item.title}
-                          </span>
-                          {entry.item.kind === 'document' ? (
-                            <StatusBadge
-                              tone="upcoming"
-                              label="Documento"
-                              showDot={false}
-                            />
-                          ) : null}
+                {generatingPlan ? (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="rounded-xl border border-ai/25 bg-surface-subtle/50 p-4 space-y-3 revisa-alert-reveal"
+                  >
+                    <div className="flex items-center gap-2 text-xs font-medium text-ai">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                      <span>
+                        Montando cronograma inteligente para {brandName}{' '}
+                        {modelName}...
+                      </span>
+                    </div>
+                    <div className="space-y-2.5">
+                      {[0, 1, 2, 3].map((row) => (
+                        <div
+                          key={row}
+                          className="rounded-lg border border-line/70 bg-surface/70 p-3 space-y-2 animate-pulse"
+                        >
+                          <div className="h-3.5 w-2/5 rounded bg-surface-subtle" />
+                          <div className="h-2.5 w-3/5 rounded bg-surface-subtle/80" />
                         </div>
-                        <div className="font-mono-tech text-[11px] text-ink-secondary mt-1">
-                          {entry.item.intervalKm
-                            ? `A cada ${entry.item.intervalKm.toLocaleString('pt-BR')} km`
-                            : null}
-                          {entry.item.intervalKm && entry.item.intervalMonths
-                            ? ' ou '
-                            : null}
-                          {entry.item.intervalMonths
-                            ? `${entry.item.intervalMonths} meses`
-                            : null}
-                          {entry.item.nextDueKm
-                            ? ` • Próx.: ${entry.item.nextDueKm.toLocaleString('pt-BR')} km`
-                            : null}
-                          {entry.item.nextDueDate
-                            ? ` • ${entry.item.nextDueDate}`
-                            : null}
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    key={`plan-list-${planRenderVersion}`}
+                    className="divide-y divide-line max-h-88 overflow-y-auto pr-1 rounded-xl border border-line bg-surface-subtle/35"
+                  >
+                    {draftPlan.map((entry, index) => (
+                      <label
+                        key={entry.draftId}
+                        style={
+                          {
+                            '--item-index': Math.min(index, 10),
+                          } as CSSProperties
+                        }
+                        className={`revisa-checklist-pop py-3 px-3.5 flex items-start gap-3 cursor-pointer transition-all duration-200 ${
+                          entry.selected
+                            ? 'hover:bg-surface-subtle/70'
+                            : 'opacity-55 hover:opacity-80 bg-surface-subtle/20'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={entry.selected}
+                          onChange={() => toggleDraftItem(entry.draftId)}
+                          className="mt-1 h-4 w-4 rounded border-line accent-[var(--brand-primary)] transition-transform duration-150 active:scale-90 cursor-pointer"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`text-sm font-semibold transition-all duration-200 ${
+                                entry.selected
+                                  ? 'text-ink'
+                                  : 'line-through text-ink-muted'
+                              }`}
+                            >
+                              {entry.item.title}
+                            </span>
+                            {entry.item.kind === 'document' ? (
+                              <StatusBadge
+                                tone="upcoming"
+                                label="Documento"
+                                showDot={false}
+                              />
+                            ) : null}
+                          </div>
+                          <div className="font-mono-tech text-[11px] text-ink-secondary mt-1">
+                            {entry.item.intervalKm
+                              ? `A cada ${entry.item.intervalKm.toLocaleString('pt-BR')} km`
+                              : null}
+                            {entry.item.intervalKm && entry.item.intervalMonths
+                              ? ' ou '
+                              : null}
+                            {entry.item.intervalMonths
+                              ? `${entry.item.intervalMonths} meses`
+                              : null}
+                            {entry.item.nextDueKm
+                              ? ` • Próx.: ${entry.item.nextDueKm.toLocaleString('pt-BR')} km`
+                              : null}
+                            {entry.item.nextDueDate
+                              ? ` • ${entry.item.nextDueDate}`
+                              : null}
+                          </div>
                         </div>
-                      </div>
-                    </label>
-                  ))}
-                </div>
+                      </label>
+                    ))}
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between gap-3 pt-4 border-t border-line">
                   <Button
                     variant="secondary"
                     disabled={savingAll}
-                    onClick={() => {
-                      setStepError(null);
-                      setStep(2);
-                    }}
+                    onClick={() => goToStep(2)}
                     leftIcon={<ArrowLeft aria-hidden="true" className="h-4 w-4" />}
                   >
                     Voltar
@@ -1284,6 +1545,8 @@ export function OnboardingPage() {
               </Card>
             </div>
           ) : null}
+            </div>
+          </div>
         </main>
       </div>
     </div>
