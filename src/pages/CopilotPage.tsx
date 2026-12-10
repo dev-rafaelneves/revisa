@@ -3,13 +3,20 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ChangeEvent,
+  type ClipboardEvent,
+  type DragEvent,
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUpRight,
   Camera,
+  Check,
+  Copy,
   ImagePlus,
   KeyRound,
   Loader2,
@@ -83,7 +90,15 @@ export function CopilotPage() {
   const [clearModalOpen, setClearModalOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
 
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
+  const [showScrollDown, setShowScrollDown] = useState(false);
+  const [isComposerShaking, setIsComposerShaking] = useState(false);
+
+  const messagesScrollRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
 
   const odometer = useMemo(() => {
     if (!activeVehicle) return null;
@@ -120,6 +135,26 @@ export function CopilotPage() {
     if (!activeVehicle || !evaluatedPlan) return [];
     return buildSuggestedPrompts(activeVehicle, evaluatedPlan);
   }, [activeVehicle, evaluatedPlan]);
+
+  // Limpa timer do feedback "Copiado" ao desmontar
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Auto-grow suave do textarea conforme o usuário digita
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const nextHeight = Math.min(el.scrollHeight, 112);
+    if (nextHeight > 0) {
+      el.style.height = `${nextHeight}px`;
+    }
+  }, [inputText]);
 
   // Carrega histórico persistido no Firestore
   useEffect(() => {
@@ -158,12 +193,47 @@ export function CopilotPage() {
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   }, [messages.length, sending]);
 
-  async function handleImagePick(event: ChangeEvent<HTMLInputElement>) {
-    setError(null);
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
+  function triggerComposerShake() {
+    setIsComposerShaking(false);
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.requestAnimationFrame === 'function'
+    ) {
+      window.requestAnimationFrame(() => setIsComposerShaking(true));
+    } else {
+      setIsComposerShaking(true);
+    }
+  }
 
+  function handleMessagesScroll() {
+    const el = messagesScrollRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollDown(distanceFromBottom > 120);
+  }
+
+  function scrollToBottom() {
+    messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+    setShowScrollDown(false);
+  }
+
+  async function handleCopyMessage(msg: CopilotMessage) {
+    try {
+      await navigator.clipboard?.writeText(msg.content);
+      setCopiedMsgId(msg.id);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedMsgId(null);
+      }, 1800);
+    } catch {
+      // Fallback silencioso caso o navegador bloqueie clipboard sem foco
+    }
+  }
+
+  async function attachImageFile(file: File) {
+    setError(null);
     try {
       const prepared = await prepareCopilotImage(file);
       setPendingImage(prepared);
@@ -173,6 +243,50 @@ export function CopilotPage() {
           ? err.message
           : 'Não foi possível preparar a imagem selecionada.',
       );
+      triggerComposerShake();
+    }
+  }
+
+  async function handleImagePick(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    await attachImageFile(file);
+  }
+
+  function handleChatDragOver(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    if (!isDraggingImage) setIsDraggingImage(true);
+  }
+
+  function handleChatDragLeave(event: DragEvent<HTMLDivElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsDraggingImage(false);
+    }
+  }
+
+  function handleChatDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDraggingImage(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) {
+      void attachImageFile(file);
+    }
+  }
+
+  function handleTextareaPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const items = event.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      if (item && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          event.preventDefault();
+          void attachImageFile(file);
+          return;
+        }
+      }
     }
   }
 
@@ -195,6 +309,7 @@ export function CopilotPage() {
       setError(
         'Configure sua chave gratuita do Google Gemini em Ajustes para conversar com o Copiloto.',
       );
+      triggerComposerShake();
       return;
     }
 
@@ -248,6 +363,7 @@ export function CopilotPage() {
           ? err.message
           : 'Não foi possível obter resposta do Copiloto agora.',
       );
+      triggerComposerShake();
     } finally {
       setSending(false);
     }
@@ -305,7 +421,7 @@ export function CopilotPage() {
 
       {/* Aviso quando chave Gemini não está configurada */}
       {!hasApiKey ? (
-        <Card className="shrink-0 border-[var(--status-upcoming-border)] bg-[var(--status-upcoming-bg)]">
+        <Card className="shrink-0 border-[var(--status-upcoming-border)] bg-[var(--status-upcoming-bg)] revisa-alert-reveal">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <KeyRound className="h-4 w-4 text-[var(--status-upcoming-text)] shrink-0 mt-0.5" />
@@ -324,249 +440,373 @@ export function CopilotPage() {
         </Card>
       ) : null}
 
-      {/* Área principal de conversa em tela cheia */}
-      <Card
-        elevated
-        padded={false}
-        className="flex-1 min-h-0 overflow-hidden flex flex-col revisa-enter"
+      {/* Área principal de conversa em tela cheia (com Drag & Drop de fotos + varredura neural) */}
+      <div
+        data-testid="copilot-chat-card"
+        onDragEnter={handleChatDragOver}
+        onDragOver={handleChatDragOver}
+        onDragLeave={handleChatDragLeave}
+        onDrop={handleChatDrop}
+        className="relative flex-1 min-h-0 flex flex-col"
       >
-        <div className="flex-1 min-h-0 p-4 sm:p-6 space-y-4 overflow-y-auto">
-          {loadingHistory ? (
-            <div className="py-12 flex flex-col items-center justify-center gap-2.5 text-xs text-ink-secondary">
-              <Loader2 className="h-5 w-5 animate-spin text-ai" />
-              <span className="font-mono-tech text-[11px]">
-                Carregando histórico da conversa...
-              </span>
-            </div>
-          ) : messages.length === 0 ? (
-            <div className="py-6 sm:py-8 space-y-6">
-              <div className="flex flex-col items-center text-center max-w-md mx-auto space-y-2.5">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-line bg-ai-soft text-ai shadow-xs">
-                  <Sparkles className="h-5 w-5" />
-                </div>
-                <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-ai">
-                  Diagnóstico & Orientação
-                </div>
-                <h2 className="font-display text-lg font-bold tracking-tight text-ink">
-                  Como posso ajudar com o seu{' '}
-                  {activeVehicle?.model ?? 'carro'} hoje?
-                </h2>
-                <p className="text-xs text-ink-secondary leading-relaxed">
-                  Já conheço o modelo, a quilometragem, as revisões pendentes e
-                  o histórico recente do seu veículo. Você também pode enviar
-                  fotos de luzes no painel, pneus ou orçamentos.
-                </p>
-              </div>
-
-              {/* Grade técnica 2x2 de perguntas sugeridas */}
-              {suggestedPrompts.length > 0 ? (
-                <div className="space-y-2.5 max-w-2xl mx-auto">
-                  <div className="font-mono-tech text-[10px] font-medium uppercase tracking-[0.16em] text-ink-muted text-center">
-                    Perguntas sugeridas para o seu carro
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {suggestedPrompts.map((prompt, idx) => (
-                      <button
-                        key={prompt}
-                        type="button"
-                        disabled={sending}
-                        onClick={() => {
-                          if (hasApiKey) {
-                            void sendQuestion(prompt, null);
-                          } else {
-                            setInputText(prompt);
-                          }
-                        }}
-                        className="group rounded-xl border border-line bg-surface-subtle/55 hover:border-ai/60 hover:bg-ai-soft/45 px-3.5 py-3 text-left transition-all cursor-pointer flex items-start gap-2.5"
-                      >
-                        <span className="font-mono-tech text-[10px] text-ai/80 mt-0.5 shrink-0">
-                          0{idx + 1}
-                        </span>
-                        <span className="text-xs font-medium text-ink leading-snug">
-                          {prompt}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {messages.map((msg) => {
-                const isUser = msg.role === 'user';
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
-                  >
-                    <div
-                      className={`max-w-[90%] sm:max-w-[82%] rounded-2xl px-4 py-3.5 space-y-2 ${
-                        isUser
-                          ? 'bg-action text-action-ink rounded-br-md shadow-xs'
-                          : 'bg-surface-subtle/75 border border-line text-ink rounded-bl-md'
-                      }`}
-                    >
-                      {msg.imagePreviewDataUrl ? (
-                        <img
-                          src={msg.imagePreviewDataUrl}
-                          alt="Foto anexada pelo motorista"
-                          className="max-h-52 rounded-xl object-cover border border-white/20"
-                        />
-                      ) : null}
-
-                      {isUser ? (
-                        <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                          {msg.content}
-                        </p>
-                      ) : (
-                        <MarkdownContent content={msg.content} />
-                      )}
-
-                      <div
-                        className={`flex flex-wrap items-center justify-between gap-2 pt-1.5 font-mono-tech text-[10px] ${
-                          isUser ? 'opacity-70' : 'text-ink-muted'
-                        }`}
-                      >
-                        {!isUser && msg.modelUsed ? (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-surface px-2 py-0.5 font-medium text-ai border border-line">
-                            <Sparkles className="h-2.5 w-2.5" />
-                            {msg.modelUsed}
-                          </span>
-                        ) : (
-                          <span />
-                        )}
-                        <span>{formatMessageTime(msg.createdAt)}</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {sending ? (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className="flex items-start"
-                >
-                  <div className="rounded-2xl rounded-bl-md border border-line bg-surface-subtle px-4 py-3 font-mono-tech text-[11px] text-ink-secondary flex items-center gap-2.5">
-                    <Loader2 className="h-4 w-4 animate-spin text-ai" />
-                    <span>
-                      Analisando os dados do seu carro na cascata Gemini...
-                    </span>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          )}
-          <div ref={messagesEndRef} />
-        </div>
-
-        {/* Erro de envio */}
-        {error ? (
-          <div
-            role="alert"
-            className="mx-4 mb-3 rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2"
-          >
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        ) : null}
-
-        {/* Barra de composição unificada com fotos (galeria + câmera) */}
-        <form
-          onSubmit={handleFormSubmit}
-          className="border-t border-line bg-surface-subtle/50 p-3 sm:p-4 space-y-2.5"
+        <Card
+          elevated
+          padded={false}
+          className={`relative flex-1 min-h-0 overflow-hidden flex flex-col revisa-enter transition-colors duration-200 ${
+            isDraggingImage
+              ? 'border-ai ring-2 ring-ai/25'
+              : sending
+                ? 'border-ai/45'
+                : ''
+          }`}
         >
-          {pendingImage ? (
-            <div className="inline-flex items-center gap-2.5 rounded-xl border border-line bg-surface p-2 pr-3 shadow-xs">
-              <img
-                src={pendingImage.previewDataUrl}
-                alt="Prévia da foto selecionada"
-                className="h-11 w-11 rounded-lg object-cover border border-line"
-              />
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-ink truncate max-w-44">
-                  {pendingImage.fileName}
-                </div>
-                <div className="font-mono-tech text-[10px] text-brand">
-                  Pronta para análise visual
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="Remover foto anexada"
-                onClick={() => setPendingImage(null)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:text-[var(--status-overdue-text)] hover:bg-[var(--status-overdue-bg)] cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
+          {/* Barra de varredura neural no topo enquanto o Gemini responde */}
+          {sending ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[2.5px] overflow-hidden bg-ai/15"
+            >
+              <div className="h-full w-1/2 bg-gradient-to-r from-transparent via-blue-500 to-emerald-400 revisa-scan-shimmer" />
             </div>
           ) : null}
 
-          <div className="flex items-end gap-2">
-            {/* Galeria */}
-            <label
-              title="Anexar foto da galeria"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-secondary hover:text-ai hover:border-ai transition-colors cursor-pointer"
-            >
-              <ImagePlus className="h-4 w-4" />
-              <input
-                type="file"
-                accept="image/*"
-                aria-label="Anexar foto da galeria"
-                onChange={(e) => void handleImagePick(e)}
-                className="sr-only"
-              />
-            </label>
+          {/* Overlay de Drag & Drop de fotos */}
+          {isDraggingImage ? (
+            <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-surface/90 backdrop-blur-xs border-2 border-dashed border-ai rounded-2xl revisa-alert-reveal">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ai-soft text-ai">
+                <ImagePlus className="h-6 w-6" />
+              </div>
+              <div className="font-display text-sm font-bold text-ink">
+                Solte a foto para analisar com o Copiloto
+              </div>
+              <div className="font-mono-tech text-[11px] text-ink-secondary">
+                Painel, pneu, vazamento ou orçamento da oficina
+              </div>
+            </div>
+          ) : null}
 
-            {/* Câmera */}
-            <label
-              title="Tirar foto com a câmera"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-secondary hover:text-ai hover:border-ai transition-colors cursor-pointer"
-            >
-              <Camera className="h-4 w-4" />
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                aria-label="Tirar foto com a câmera"
-                onChange={(e) => void handleImagePick(e)}
-                className="sr-only"
-              />
-            </label>
+          <div
+            ref={messagesScrollRef}
+            onScroll={handleMessagesScroll}
+            className="relative flex-1 min-h-0 p-4 sm:p-6 space-y-4 overflow-y-auto"
+          >
+            {loadingHistory ? (
+              <div className="py-12 flex flex-col items-center justify-center gap-2.5 text-xs text-ink-secondary">
+                <Loader2 className="h-5 w-5 animate-spin text-ai" />
+                <span className="font-mono-tech text-[11px]">
+                  Carregando histórico da conversa...
+                </span>
+              </div>
+            ) : messages.length === 0 ? (
+              <div className="py-6 sm:py-8 space-y-6">
+                <div className="flex flex-col items-center text-center max-w-md mx-auto space-y-2.5">
+                  <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl border border-ai/25 bg-ai-soft text-ai shadow-xs">
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-2xl bg-ai/15 animate-ping [animation-duration:3s]"
+                    />
+                    <Sparkles className="relative h-5 w-5" />
+                  </div>
+                  <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-ai">
+                    Diagnóstico & Orientação
+                  </div>
+                  <h2 className="font-display text-lg font-bold tracking-tight text-ink">
+                    Como posso ajudar com o seu{' '}
+                    {activeVehicle?.model ?? 'carro'} hoje?
+                  </h2>
+                  <p className="text-xs text-ink-secondary leading-relaxed">
+                    Já conheço o modelo, a quilometragem, as revisões pendentes
+                    e o histórico recente do seu veículo. Você também pode
+                    enviar ou arrastar fotos de luzes no painel, pneus ou
+                    orçamentos.
+                  </p>
+                </div>
 
-            <textarea
-              rows={1}
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              onKeyDown={handleTextareaKeyDown}
-              disabled={sending}
-              aria-label="Mensagem para o Copiloto mecânico"
-              placeholder="Pergunte sobre barulhos, luz no painel, orçamento ou revisões..."
-              className="flex-1 min-h-11 max-h-28 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ai focus:ring-2 focus:ring-ai/15 resize-none transition-all"
-            />
+                {/* Grade técnica 2x2 de perguntas sugeridas em cascata */}
+                {suggestedPrompts.length > 0 ? (
+                  <div className="space-y-2.5 max-w-2xl mx-auto">
+                    <div className="font-mono-tech text-[10px] font-medium uppercase tracking-[0.16em] text-ink-muted text-center">
+                      Perguntas sugeridas para o seu carro
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {suggestedPrompts.map((prompt, idx) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          disabled={sending}
+                          style={{ '--item-index': idx } as CSSProperties}
+                          onClick={() => {
+                            if (hasApiKey) {
+                              void sendQuestion(prompt, null);
+                            } else {
+                              setInputText(prompt);
+                            }
+                          }}
+                          className="revisa-checklist-pop group rounded-xl border border-line bg-surface-subtle/55 hover:border-ai/60 hover:bg-ai-soft/45 hover:-translate-y-0.5 active:scale-[0.98] px-3.5 py-3 text-left transition-all duration-200 cursor-pointer flex items-start justify-between gap-2.5"
+                        >
+                          <span className="flex items-start gap-2.5 min-w-0">
+                            <span className="font-mono-tech text-[10px] text-ai/80 mt-0.5 shrink-0">
+                              0{idx + 1}
+                            </span>
+                            <span className="text-xs font-medium text-ink leading-snug">
+                              {prompt}
+                            </span>
+                          </span>
+                          <ArrowUpRight
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5 shrink-0 mt-0.5 text-ink-muted opacity-0 -translate-x-1 translate-y-1 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:text-ai transition-all duration-200"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {messages.map((msg) => {
+                  const isUser = msg.role === 'user';
+                  const isCopied = copiedMsgId === msg.id;
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
+                    >
+                      <div
+                        className={`max-w-[90%] sm:max-w-[82%] rounded-2xl px-4 py-3.5 space-y-2 ${
+                          isUser
+                            ? 'revisa-msg-user bg-action text-action-ink rounded-br-md shadow-xs'
+                            : 'revisa-msg-assistant bg-surface-subtle/75 border border-line text-ink rounded-bl-md'
+                        }`}
+                      >
+                        {msg.imagePreviewDataUrl ? (
+                          <img
+                            src={msg.imagePreviewDataUrl}
+                            alt="Foto anexada pelo motorista"
+                            className="max-h-52 rounded-xl object-cover border border-white/20 transition-transform duration-200 hover:scale-[1.01]"
+                          />
+                        ) : null}
 
-            <Button
-              type="submit"
-              variant="ai"
-              size="md"
-              className="h-11"
-              disabled={sending || (!inputText.trim() && !pendingImage)}
-              aria-label="Enviar mensagem"
-              leftIcon={
-                sending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )
-              }
-            >
-              <span className="hidden sm:inline">Enviar</span>
-            </Button>
+                        {isUser ? (
+                          <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                            {msg.content}
+                          </p>
+                        ) : (
+                          <MarkdownContent content={msg.content} />
+                        )}
+
+                        <div
+                          className={`flex flex-wrap items-center justify-between gap-2 pt-1.5 font-mono-tech text-[10px] ${
+                            isUser ? 'opacity-70' : 'text-ink-muted'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            {!isUser && msg.modelUsed ? (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-surface px-2 py-0.5 font-medium text-ai border border-line">
+                                <Sparkles className="h-2.5 w-2.5" />
+                                {msg.modelUsed}
+                              </span>
+                            ) : null}
+
+                            {!isUser ? (
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyMessage(msg)}
+                                aria-label={
+                                  isCopied
+                                    ? 'Resposta copiada'
+                                    : 'Copiar resposta'
+                                }
+                                title="Copiar resposta"
+                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 transition-all duration-150 active:scale-95 cursor-pointer ${
+                                  isCopied
+                                    ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]'
+                                    : 'border-transparent text-ink-muted hover:text-ink hover:bg-surface hover:border-line'
+                                }`}
+                              >
+                                <span
+                                  key={isCopied ? 'copied' : 'copy'}
+                                  className="inline-flex items-center revisa-icon-swap"
+                                >
+                                  {isCopied ? (
+                                    <Check className="h-2.5 w-2.5" />
+                                  ) : (
+                                    <Copy className="h-2.5 w-2.5" />
+                                  )}
+                                </span>
+                                <span>{isCopied ? 'Copiado' : 'Copiar'}</span>
+                              </button>
+                            ) : null}
+                          </div>
+
+                          <span className="tabular-nums">
+                            {formatMessageTime(msg.createdAt)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* Bolha de pensamento com onda neural de 3 pontos */}
+                {sending ? (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="flex items-start revisa-msg-assistant"
+                  >
+                    <div className="rounded-2xl rounded-bl-md border border-ai/30 bg-surface-subtle px-4 py-3 font-mono-tech text-[11px] text-ink-secondary flex items-center gap-3">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-ai-soft text-ai">
+                        <Sparkles className="h-3.5 w-3.5 animate-pulse" />
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <span>
+                          Analisando os dados do seu carro na cascata Gemini
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex items-center gap-1 pt-0.5"
+                        >
+                          {[0, 1, 2].map((dot) => (
+                            <span
+                              key={dot}
+                              style={{ '--dot-index': dot } as CSSProperties}
+                              className="revisa-typing-dot h-1.5 w-1.5 rounded-full bg-ai"
+                            />
+                          ))}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            )}
+            <div ref={messagesEndRef} />
           </div>
-        </form>
-      </Card>
+
+          {/* Botão flutuante discreto para descer ao final da conversa */}
+          {showScrollDown ? (
+            <button
+              type="button"
+              onClick={scrollToBottom}
+              aria-label="Ir para o final da conversa"
+              className="revisa-pill-pop absolute right-4 bottom-20 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-line-strong bg-surface/95 text-ink shadow-md hover:border-ai hover:text-ai active:scale-90 transition-all cursor-pointer"
+            >
+              <ArrowDown className="h-4 w-4" />
+            </button>
+          ) : null}
+
+          {/* Erro de envio */}
+          {error ? (
+            <div
+              role="alert"
+              className="revisa-alert-reveal mx-4 mb-3 rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          ) : null}
+
+          {/* Barra de composição unificada com auto-grow e fotos (galeria + câmera + Ctrl+V) */}
+          <form
+            onSubmit={handleFormSubmit}
+            onAnimationEnd={() => setIsComposerShaking(false)}
+            className={`border-t border-line bg-surface-subtle/50 p-3 sm:p-4 space-y-2.5 ${
+              isComposerShaking ? 'revisa-shake' : ''
+            }`}
+          >
+            {pendingImage ? (
+              <div className="revisa-pill-pop inline-flex items-center gap-2.5 rounded-xl border border-line bg-surface p-2 pr-3 shadow-xs">
+                <img
+                  src={pendingImage.previewDataUrl}
+                  alt="Prévia da foto selecionada"
+                  className="h-11 w-11 rounded-lg object-cover border border-line"
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-ink truncate max-w-44">
+                    {pendingImage.fileName}
+                  </div>
+                  <div className="font-mono-tech text-[10px] text-brand">
+                    Pronta para análise visual
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Remover foto anexada"
+                  onClick={() => setPendingImage(null)}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:text-[var(--status-overdue-text)] hover:bg-[var(--status-overdue-bg)] active:scale-90 transition-all cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : null}
+
+            <div className="flex items-end gap-2">
+              {/* Galeria */}
+              <label
+                title="Anexar foto da galeria"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-secondary hover:text-ai hover:border-ai active:scale-90 transition-all duration-150 cursor-pointer"
+              >
+                <ImagePlus className="h-4 w-4" />
+                <input
+                  type="file"
+                  accept="image/*"
+                  aria-label="Anexar foto da galeria"
+                  onChange={(e) => void handleImagePick(e)}
+                  className="sr-only"
+                />
+              </label>
+
+              {/* Câmera */}
+              <label
+                title="Tirar foto com a câmera"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-secondary hover:text-ai hover:border-ai active:scale-90 transition-all duration-150 cursor-pointer"
+              >
+                <Camera className="h-4 w-4" />
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  aria-label="Tirar foto com a câmera"
+                  onChange={(e) => void handleImagePick(e)}
+                  className="sr-only"
+                />
+              </label>
+
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                onKeyDown={handleTextareaKeyDown}
+                onPaste={handleTextareaPaste}
+                disabled={sending}
+                aria-label="Mensagem para o Copiloto mecânico"
+                placeholder="Pergunte sobre barulhos, luz no painel, orçamento ou revisões..."
+                className="flex-1 min-h-11 max-h-28 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ai focus:ring-2 focus:ring-ai/15 resize-none transition-all duration-150"
+              />
+
+              <Button
+                type="submit"
+                variant="ai"
+                size="md"
+                className="h-11"
+                disabled={sending || (!inputText.trim() && !pendingImage)}
+                aria-label="Enviar mensagem"
+                leftIcon={
+                  sending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  )
+                }
+              >
+                <span className="hidden sm:inline">Enviar</span>
+              </Button>
+            </div>
+          </form>
+        </Card>
+      </div>
 
       {/* Modal de confirmação para limpar histórico */}
       <Modal

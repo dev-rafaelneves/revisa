@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { addCalendarDays, formatIsoDate } from '../src/domain/dateUtils';
@@ -346,5 +346,53 @@ describe('Passo 9 — Copiloto Mecânico com IA (Texto + Fotos Contextualizados)
     expect(
       await screen.findByText(/como posso ajudar/i),
     ).toBeInTheDocument();
+  });
+
+  it('copia resposta da IA com feedback visual e aceita Drag & Drop de foto no chat', async () => {
+    const user = userEvent.setup();
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+
+    mockListCopilotMessages.mockResolvedValue([
+      {
+        id: 'ai-copy-1',
+        vehicleId: 'veh-cop-1',
+        role: 'assistant',
+        content: 'Verifique a calibragem dos pneus: 32 PSI.',
+        modelUsed: 'gemini-3.6-flash',
+        createdAt: '2026-12-09T10:00:00Z',
+      },
+    ]);
+
+    renderCopilot();
+
+    expect(
+      await screen.findByText(/Verifique a calibragem dos pneus/i),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /copiar resposta/i }));
+    expect(writeTextMock).toHaveBeenCalledWith(
+      'Verifique a calibragem dos pneus: 32 PSI.',
+    );
+    expect(
+      screen.getByRole('button', { name: /resposta copiada/i }),
+    ).toBeInTheDocument();
+
+    // Drag & Drop de foto no card do chat
+    const chatCard = screen.getByTestId('copilot-chat-card');
+    const photoFile = new File(['IMG-DATA'], 'pneu-dianteiro.jpg', {
+      type: 'image/jpeg',
+    });
+
+    fireEvent.dragOver(chatCard, { dataTransfer: { files: [photoFile] } });
+    expect(
+      screen.getByText(/solte a foto para analisar com o copiloto/i),
+    ).toBeInTheDocument();
+
+    fireEvent.drop(chatCard, { dataTransfer: { files: [photoFile] } });
+    expect(await screen.findByText('pneu-dianteiro.jpg')).toBeInTheDocument();
   });
 });
