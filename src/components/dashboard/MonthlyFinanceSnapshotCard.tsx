@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { ChevronRight, Fuel, Receipt, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type {
@@ -42,17 +43,17 @@ export function MonthlyFinanceSnapshotCard({
         action={
           <Link
             to="/gastos"
-            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-subtle px-2.5 py-1.5 font-mono-tech text-[10.5px] font-medium text-ink-secondary hover:text-ink hover:border-line-strong transition-colors"
+            className="group inline-flex items-center gap-1 rounded-lg border border-line bg-surface-subtle px-2.5 py-1.5 font-mono-tech text-[10.5px] font-medium text-ink-secondary hover:text-ink hover:border-line-strong active:scale-95 transition-all duration-150"
           >
             <span>Detalhes</span>
-            <ChevronRight className="h-3.5 w-3.5" />
+            <ChevronRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
         }
       />
 
       {/* Métricas do mês lado a lado */}
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-xl border border-line bg-surface-subtle/60 p-3.5 space-y-1">
+        <div className="rounded-xl border border-line bg-surface-subtle/60 p-3.5 space-y-1 transition-all duration-200 hover:border-line-strong hover:bg-surface-subtle">
           <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-ink-muted">
             Total neste mês
           </div>
@@ -66,7 +67,7 @@ export function MonthlyFinanceSnapshotCard({
           </div>
         </div>
 
-        <div className="rounded-xl border border-line bg-surface-subtle/60 p-3.5 space-y-1">
+        <div className="rounded-xl border border-line bg-surface-subtle/60 p-3.5 space-y-1 transition-all duration-200 hover:border-line-strong hover:bg-surface-subtle">
           <div className="flex items-center justify-between font-mono-tech text-[10px] uppercase tracking-[0.12em] text-ink-muted">
             <span>Último consumo</span>
             <Fuel className="h-3.5 w-3.5 text-brand" />
@@ -96,13 +97,14 @@ export function MonthlyFinanceSnapshotCard({
           <div className="font-mono-tech text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
             Gastos recentes
           </div>
-          <div className="divide-y divide-line rounded-xl border border-line bg-surface-subtle/35">
-            {recentExpenses.slice(0, 3).map((exp) => {
+          <div className="divide-y divide-line rounded-xl border border-line bg-surface-subtle/35 overflow-hidden">
+            {recentExpenses.slice(0, 3).map((exp, index) => {
               const meta = getExpenseCategoryMeta(exp.category);
               return (
                 <div
                   key={exp.id}
-                  className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
+                  style={{ '--item-index': index } as CSSProperties}
+                  className="revisa-checklist-pop px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs hover:bg-surface-subtle/75 transition-colors duration-150"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span

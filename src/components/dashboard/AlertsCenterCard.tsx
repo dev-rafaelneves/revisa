@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import {
   AlertTriangle,
   BellRing,
@@ -111,10 +112,10 @@ export function AlertsCenterCard({
         action={
           <Link
             to="/revisoes"
-            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-subtle px-2.5 py-1.5 font-mono-tech text-[10.5px] font-medium text-ink-secondary hover:text-ink hover:border-line-strong transition-colors"
+            className="group inline-flex items-center gap-1 rounded-lg border border-line bg-surface-subtle px-2.5 py-1.5 font-mono-tech text-[10.5px] font-medium text-ink-secondary hover:text-ink hover:border-line-strong active:scale-95 transition-all duration-150"
           >
             <span>Ver plano</span>
-            <ChevronRight className="h-3.5 w-3.5" />
+            <ChevronRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
         }
       />
@@ -157,11 +158,12 @@ export function AlertsCenterCard({
 
       {/* Lista de alertas acionáveis */}
       {visibleAlerts.length > 0 ? (
-        <div className="divide-y divide-line rounded-xl border border-line bg-surface-subtle/35">
-          {visibleAlerts.map((entry) => (
+        <div className="divide-y divide-line rounded-xl border border-line bg-surface-subtle/35 overflow-hidden">
+          {visibleAlerts.map((entry, index) => (
             <div
               key={entry.item.id}
-              className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-surface-subtle/65 transition-colors"
+              style={{ '--item-index': index } as CSSProperties}
+              className="revisa-checklist-pop p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-surface-subtle/75 transition-colors duration-150"
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">

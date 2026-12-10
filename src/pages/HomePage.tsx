@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { AlertsCenterCard } from '../components/dashboard/AlertsCenterCard';
@@ -166,35 +166,48 @@ export function HomePage() {
         </div>
 
         <div className="grid grid-cols-3 gap-3">
-          {semaphoreTiles.map((tile) => (
-            <Link
-              key={tile.label}
-              to={tile.to}
-              className={`group relative overflow-hidden revisa-card rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2 transition-all duration-150 hover:-translate-y-0.5 ${tile.hoverBorder} focus-visible:outline-2 focus-visible:outline-brand`}
-            >
-              <span
-                aria-hidden="true"
-                className={`absolute inset-x-0 top-0 h-[2px] ${tile.accentBar} opacity-85`}
-              />
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="font-mono-tech text-[10px] font-medium uppercase tracking-[0.12em] text-ink-muted truncate">
-                  {tile.label}
-                </span>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="h-3.5 w-3.5 text-ink-muted opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all shrink-0 hidden sm:block"
-                />
-              </div>
-              <div
-                className={`font-display text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums leading-none ${tile.valueColor}`}
+          {semaphoreTiles.map((tile, index) => {
+            const isOverdueAlert = tile.label === 'Atrasados' && tile.value > 0;
+            return (
+              <Link
+                key={tile.label}
+                to={tile.to}
+                style={{ '--item-index': index } as CSSProperties}
+                className={`revisa-checklist-pop group relative overflow-hidden revisa-card rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${tile.hoverBorder} focus-visible:outline-2 focus-visible:outline-brand`}
               >
-                {tile.value}
-              </div>
-              <span className="font-mono-tech text-[10px] text-ink-secondary truncate">
-                {tile.hint}
-              </span>
-            </Link>
-          ))}
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-x-0 top-0 h-[2px] group-hover:h-[3px] transition-all duration-200 ${tile.accentBar} opacity-85 group-hover:opacity-100`}
+                />
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-medium uppercase tracking-[0.12em] text-ink-muted truncate">
+                    {isOverdueAlert ? (
+                      <span
+                        aria-hidden="true"
+                        className="relative flex h-1.5 w-1.5 shrink-0"
+                      >
+                        <span className="absolute inline-flex h-full w-full rounded-full bg-[var(--status-overdue-dot)] opacity-75 animate-ping" />
+                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--status-overdue-dot)]" />
+                      </span>
+                    ) : null}
+                    <span className="truncate">{tile.label}</span>
+                  </span>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 text-ink-muted opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200 shrink-0 hidden sm:block"
+                  />
+                </div>
+                <div
+                  className={`font-display text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums leading-none ${tile.valueColor}`}
+                >
+                  {tile.value}
+                </div>
+                <span className="font-mono-tech text-[10px] text-ink-secondary truncate">
+                  {tile.hint}
+                </span>
+              </Link>
+            );
+          })}
         </div>
       </section>
 

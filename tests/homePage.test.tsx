@@ -306,4 +306,27 @@ describe('Passo 8 — Tela Início (Painel de Saúde do Carro) & Central de Aler
       screen.getByRole('tab', { name: /atrasados/i }),
     ).toHaveAttribute('aria-selected', 'true');
   });
+
+  it('reflete estado de saúde no Hero Cockpit e valida odômetro vazio no QuickOdometerModal', async () => {
+    const user = userEvent.setup();
+    renderHome();
+
+    const hero = screen.getByRole('region', {
+      name: /painel do veículo ativo/i,
+    });
+    expect(hero).toHaveAttribute('data-health-status', 'overdue');
+    // 1 ok + 1 upcoming*0.5 em 3 itens = 50%
+    expect(hero).toHaveAttribute('data-health-score', '50');
+
+    await user.click(screen.getByRole('button', { name: /atualizar odômetro/i }));
+    const dialog = screen.getByRole('dialog');
+    const kmInput = within(dialog).getByLabelText(/quilometragem atual no painel/i);
+    await user.clear(kmInput);
+    await user.click(
+      within(dialog).getByRole('button', { name: /salvar odômetro/i }),
+    );
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      /informe uma quilometragem válida/i,
+    );
+  });
 });

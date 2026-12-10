@@ -443,6 +443,46 @@
   }
 }
 
+@keyframes revisaBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes revisaSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes revisaDialogPop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes revisaHeroArcSweep {
+  from {
+    stroke-dashoffset: var(--hero-arc-full, 168);
+  }
+  to {
+    stroke-dashoffset: var(--hero-arc-offset, 0);
+  }
+}
+
 .revisa-enter {
   animation: revisaFadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -536,6 +576,24 @@
     border-color 0.24s ease;
 }
 
+.revisa-backdrop-in {
+  animation: revisaBackdropIn 0.18s ease-out both;
+}
+
+.revisa-modal-panel {
+  animation: revisaSheetUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 640px) {
+  .revisa-modal-panel {
+    animation: revisaDialogPop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+.revisa-hero-arc-sweep {
+  animation: revisaHeroArcSweep 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.1s backwards;
+}
+
 /* Reflexo especular diagonal no botão primário usinado */
 .revisa-btn-sheen {
   position: relative;
@@ -616,7 +674,10 @@
   .revisa-value-flash,
   .revisa-page-enter,
   .revisa-title-swap,
-  .revisa-tab-pop {
+  .revisa-tab-pop,
+  .revisa-backdrop-in,
+  .revisa-modal-panel,
+  .revisa-hero-arc-sweep {
     animation: none;
   }
 

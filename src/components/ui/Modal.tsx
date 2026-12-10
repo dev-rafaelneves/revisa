@@ -52,12 +52,12 @@ export function Modal({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-black/65 backdrop-blur-[3px]"
+        className="fixed inset-0 bg-black/65 backdrop-blur-[3px] revisa-backdrop-in"
       />
 
       {/* Dialog panel */}
       <div
-        className={`relative z-10 w-full ${maxWidthClass} max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-2xl border border-line-strong/80 bg-surface shadow-[0_28px_72px_-20px_rgba(0,0,0,0.65)] overflow-hidden revisa-enter`}
+        className={`relative z-10 w-full ${maxWidthClass} max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-2xl border border-line-strong/80 bg-surface shadow-[0_28px_72px_-20px_rgba(0,0,0,0.65)] overflow-hidden revisa-modal-panel`}
       >
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-line shrink-0">
           <div className="min-w-0">
@@ -77,9 +77,9 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-subtle/70 text-ink-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
+            className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-subtle/70 text-ink-muted hover:text-ink hover:border-line-strong active:scale-90 transition-all duration-150 cursor-pointer"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4 transition-transform duration-200 group-hover:rotate-90" />
           </button>
         </div>
 
