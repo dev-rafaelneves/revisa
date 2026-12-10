@@ -209,4 +209,28 @@ describe('Passo 10 — Web Push Service & Ajustes Completos', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it('navega pelos tiles interativos de subsistemas e copia UID com feedback', async () => {
+    const user = userEvent.setup();
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+    const scrollIntoViewMock = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    renderSettings();
+
+    await user.click(
+      screen.getByRole('button', { name: /ir para gemini ia/i }),
+    );
+    expect(scrollIntoViewMock).toHaveBeenCalledWith(
+      expect.objectContaining({ behavior: 'smooth' }),
+    );
+
+    await user.click(screen.getByRole('button', { name: /copiar uid/i }));
+    expect(writeTextMock).toHaveBeenCalledWith('owner-uid-10');
+    expect(screen.getByRole('button', { name: /copiado/i })).toBeInTheDocument();
+  });
 });

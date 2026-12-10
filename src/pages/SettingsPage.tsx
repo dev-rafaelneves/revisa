@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import {
   Check,
   Cloud,
@@ -61,10 +61,37 @@ export function SettingsPage() {
   const [copiedUid, setCopiedUid] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [testingDb, setTestingDb] = useState(false);
+  const [highlightedTarget, setHighlightedTarget] = useState<string | null>(
+    null,
+  );
   const [dbTestFeedback, setDbTestFeedback] = useState<{
     ok: boolean;
     message: string;
   } | null>(null);
+  const cockpitStatusRef = useRef<HTMLElement | null>(null);
+
+  function handleCockpitMouseMove(event: MouseEvent<HTMLElement>) {
+    const el = cockpitStatusRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+    el.style.setProperty('--my', `${event.clientY - rect.top}px`);
+  }
+
+  function jumpToSubsystem(targetId: string) {
+    document
+      .getElementById(targetId)
+      ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    setHighlightedTarget(null);
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.requestAnimationFrame === 'function'
+    ) {
+      window.requestAnimationFrame(() => setHighlightedTarget(targetId));
+    } else {
+      setHighlightedTarget(targetId);
+    }
+  }
 
   async function handleCopyUid() {
     if (!user?.uid || typeof navigator === 'undefined' || !navigator.clipboard) {
@@ -114,16 +141,19 @@ export function SettingsPage() {
   const systemTiles = [
     {
       label: 'Firebase',
+      targetId: 'settings-firebase',
       ok: firebaseReady,
       detail: firebaseReady ? firebaseConfig.projectId || 'Ativo' : 'Pendente',
     },
     {
       label: 'Gemini IA',
+      targetId: 'settings-gemini',
       ok: geminiReady,
       detail: geminiReady ? 'Chave ativa' : 'Sem chave',
     },
     {
       label: 'Google Drive',
+      targetId: 'settings-drive',
       ok: driveLinked,
       detail: driveLinked
         ? 'Pastas prontas'
@@ -133,6 +163,7 @@ export function SettingsPage() {
     },
     {
       label: 'Web Push',
+      targetId: 'settings-push',
       ok: pushReady,
       detail: pushReady ? 'VAPID ativo' : 'VAPID pendente',
     },
@@ -146,10 +177,12 @@ export function SettingsPage() {
         subtitle="Gerencie seu veículo, alertas Web Push, chave do Gemini, Google Drive pessoal e conta privada."
       />
 
-      {/* Painel Cockpit Obsidiana de Status do Sistema */}
+      {/* Painel Cockpit Obsidiana de Status do Sistema (clicável para navegar até cada card) */}
       <section
+        ref={cockpitStatusRef}
+        onMouseMove={handleCockpitMouseMove}
         aria-label="Status dos subsistemas do Revisa"
-        className="relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[var(--cockpit-bg)] text-slate-100 p-4 sm:p-5 shadow-[0_20px_48px_-22px_rgba(9,11,14,0.55)] revisa-enter"
+        className="revisa-spotlight-card relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[var(--cockpit-bg)] text-slate-100 p-4 sm:p-5 shadow-[0_20px_48px_-22px_rgba(9,11,14,0.55)] revisa-enter"
       >
         <div
           aria-hidden="true"
@@ -171,28 +204,36 @@ export function SettingsPage() {
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-            {systemTiles.map((tile) => (
-              <div
+            {systemTiles.map((tile, index) => (
+              <button
                 key={tile.label}
-                className="rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 flex items-center justify-between gap-2"
+                type="button"
+                onClick={() => jumpToSubsystem(tile.targetId)}
+                style={{ '--item-index': index } as CSSProperties}
+                aria-label={`Ir para ${tile.label}: ${tile.detail}`}
+                className="revisa-checklist-pop group rounded-xl border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] hover:border-white/[0.18] hover:-translate-y-0.5 active:scale-[0.98] px-3 py-2.5 flex items-center justify-between gap-2 text-left transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand"
               >
                 <div className="min-w-0">
-                  <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-slate-400">
+                  <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-slate-400 group-hover:text-slate-300 transition-colors">
                     {tile.label}
                   </div>
                   <div className="font-mono-tech text-[11px] font-medium text-white truncate mt-0.5">
                     {tile.detail}
                   </div>
                 </div>
-                <span
-                  aria-hidden="true"
-                  className={`h-2 w-2 rounded-full shrink-0 ${
-                    tile.ok
-                      ? 'bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.7)]'
-                      : 'bg-amber-400'
-                  }`}
-                />
-              </div>
+                <span aria-hidden="true" className="relative flex h-2 w-2 shrink-0">
+                  {!tile.ok ? (
+                    <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75 animate-ping" />
+                  ) : null}
+                  <span
+                    className={`relative inline-flex h-2 w-2 rounded-full ${
+                      tile.ok
+                        ? 'bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.7)]'
+                        : 'bg-amber-400'
+                    }`}
+                  />
+                </span>
+              </button>
             ))}
           </div>
         </div>
@@ -210,20 +251,44 @@ export function SettingsPage() {
           onUpdated={refresh}
         />
 
-        <PushAlertsCard
-          uid={user?.uid}
-          settings={settings}
-          onSettingsUpdated={refresh}
-        />
+        <div
+          id="settings-push"
+          onAnimationEnd={() => setHighlightedTarget(null)}
+          className={`rounded-2xl ${
+            highlightedTarget === 'settings-push' ? 'revisa-value-flash' : ''
+          }`}
+        >
+          <PushAlertsCard
+            uid={user?.uid}
+            settings={settings}
+            onSettingsUpdated={refresh}
+          />
+        </div>
       </div>
 
       {/* 02 // Integrações */}
       <div className="space-y-4 revisa-enter-delay-1">
         <SectionDivider code="02" label="Integrações" />
 
-        <GeminiConfigCard uid={user?.uid} />
+        <div
+          id="settings-gemini"
+          onAnimationEnd={() => setHighlightedTarget(null)}
+          className={`rounded-2xl ${
+            highlightedTarget === 'settings-gemini' ? 'revisa-value-flash' : ''
+          }`}
+        >
+          <GeminiConfigCard uid={user?.uid} />
+        </div>
 
-        <GoogleDriveCard uid={user?.uid} />
+        <div
+          id="settings-drive"
+          onAnimationEnd={() => setHighlightedTarget(null)}
+          className={`rounded-2xl ${
+            highlightedTarget === 'settings-drive' ? 'revisa-value-flash' : ''
+          }`}
+        >
+          <GoogleDriveCard uid={user?.uid} />
+        </div>
       </div>
 
       {/* 03 // Conta & Sistema */}
@@ -248,7 +313,21 @@ export function SettingsPage() {
         </Card>
 
         {/* Conta Privada (Single-Owner) */}
-        <Card elevated>
+        <Card
+          elevated
+          className={`relative overflow-hidden transition-colors duration-300 ${
+            testingDb ? 'border-brand/45' : ''
+          }`}
+        >
+          {testingDb ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] overflow-hidden bg-brand/15"
+            >
+              <div className="h-full w-1/2 bg-gradient-to-r from-transparent via-emerald-400 to-transparent revisa-scan-shimmer" />
+            </div>
+          ) : null}
+
           <CardHeader
             eyebrow="Segurança"
             title="Conta Privada (Single-Owner)"
@@ -276,12 +355,22 @@ export function SettingsPage() {
                   variant="secondary"
                   size="sm"
                   onClick={() => void handleCopyUid()}
+                  className={
+                    copiedUid
+                      ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]'
+                      : ''
+                  }
                   leftIcon={
-                    copiedUid ? (
-                      <Check className="h-3.5 w-3.5 text-[var(--status-ok-dot)]" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )
+                    <span
+                      key={copiedUid ? 'uid-copied' : 'uid-copy'}
+                      className="inline-flex items-center justify-center revisa-icon-swap"
+                    >
+                      {copiedUid ? (
+                        <Check className="h-3.5 w-3.5 text-[var(--status-ok-dot)]" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                    </span>
                   }
                 >
                   {copiedUid ? 'Copiado' : 'Copiar UID'}
@@ -291,7 +380,7 @@ export function SettingsPage() {
               {dbTestFeedback ? (
                 <div
                   role="status"
-                  className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+                  className={`revisa-alert-reveal rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
                     dbTestFeedback.ok
                       ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]'
                       : 'border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] text-[var(--status-overdue-text)]'
@@ -339,7 +428,13 @@ export function SettingsPage() {
         </Card>
 
         {/* Diagnóstico da Infraestrutura */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div
+          id="settings-firebase"
+          onAnimationEnd={() => setHighlightedTarget(null)}
+          className={`grid grid-cols-1 md:grid-cols-2 gap-4 rounded-2xl ${
+            highlightedTarget === 'settings-firebase' ? 'revisa-value-flash' : ''
+          }`}
+        >
           <Card elevated>
             <CardHeader
               eyebrow="Infraestrutura"

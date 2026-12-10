@@ -43,10 +43,23 @@ export function GeminiConfigCard({ uid }: GeminiConfigCardProps) {
   const [showKey, setShowKey] = useState(false);
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [isShaking, setIsShaking] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState<{
     success: boolean;
     message: string;
   } | null>(null);
+
+  function triggerShake() {
+    setIsShaking(false);
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.requestAnimationFrame === 'function'
+    ) {
+      window.requestAnimationFrame(() => setIsShaking(true));
+    } else {
+      setIsShaking(true);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -85,6 +98,7 @@ export function GeminiConfigCard({ uid }: GeminiConfigCardProps) {
         success: false,
         message: 'Insira uma chave do Gemini para testar.',
       });
+      triggerShake();
       return;
     }
 
@@ -94,6 +108,8 @@ export function GeminiConfigCard({ uid }: GeminiConfigCardProps) {
     setTesting(false);
     if (result.success && result.model) {
       setActiveModelLabel(result.model);
+    } else if (!result.success) {
+      triggerShake();
     }
     setStatusFeedback({
       success: result.success,
@@ -108,6 +124,7 @@ export function GeminiConfigCard({ uid }: GeminiConfigCardProps) {
         success: false,
         message: 'A chave da API não pode ficar vazia.',
       });
+      triggerShake();
       return;
     }
 
@@ -175,7 +192,21 @@ export function GeminiConfigCard({ uid }: GeminiConfigCardProps) {
   }
 
   return (
-    <Card elevated>
+    <Card
+      elevated
+      className={`relative overflow-hidden transition-colors duration-300 ${
+        testing ? 'border-ai/45' : ''
+      }`}
+    >
+      {testing || saving ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] overflow-hidden bg-ai/15"
+        >
+          <div className="h-full w-1/2 bg-gradient-to-r from-transparent via-blue-500 to-emerald-400 revisa-scan-shimmer" />
+        </div>
+      ) : null}
+
       <CardHeader
         eyebrow="Motor de IA"
         title="Inteligência Artificial (Gemini)"
@@ -186,7 +217,7 @@ export function GeminiConfigCard({ uid }: GeminiConfigCardProps) {
         }
         icon={
           <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-ai-soft text-ai">
-            <Sparkles className="h-5 w-5" />
+            <Sparkles className={`h-5 w-5 ${testing ? 'animate-pulse' : ''}`} />
           </div>
         }
         action={
@@ -201,7 +232,7 @@ export function GeminiConfigCard({ uid }: GeminiConfigCardProps) {
         {statusFeedback ? (
           <div
             role="status"
-            className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium flex items-start gap-2 ${
+            className={`revisa-alert-reveal rounded-xl border px-3.5 py-2.5 text-xs font-medium flex items-start gap-2 ${
               statusFeedback.success
                 ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]'
                 : 'border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] text-[var(--status-overdue-text)]'
@@ -217,7 +248,12 @@ export function GeminiConfigCard({ uid }: GeminiConfigCardProps) {
         ) : null}
 
         {isEditing ? (
-          <div className="space-y-3 rounded-xl border border-line bg-surface-subtle p-3.5">
+          <div
+            onAnimationEnd={() => setIsShaking(false)}
+            className={`revisa-alert-reveal space-y-3 rounded-xl border border-line bg-surface-subtle p-3.5 ${
+              isShaking ? 'revisa-shake' : ''
+            }`}
+          >
             <div className="space-y-1.5">
               <label
                 htmlFor="gemini-api-key-input"
@@ -234,19 +270,24 @@ export function GeminiConfigCard({ uid }: GeminiConfigCardProps) {
                   value={inputKey}
                   onChange={(e) => setInputKey(e.target.value)}
                   placeholder="Cole sua chave (ex: AIzaSy...)"
-                  className="w-full h-10 rounded-xl border border-line bg-surface pl-3.5 pr-10 font-mono text-xs text-ink placeholder:font-sans placeholder:text-ink-muted focus:outline-none focus:border-ai focus:ring-2 focus:ring-ai/20"
+                  className="w-full h-10 rounded-xl border border-line bg-surface pl-3.5 pr-10 font-mono text-xs text-ink placeholder:font-sans placeholder:text-ink-muted focus:outline-none focus:border-ai focus:ring-2 focus:ring-ai/20 transition-all"
                 />
                 <button
                   type="button"
                   onClick={() => setShowKey((prev) => !prev)}
                   aria-label={showKey ? 'Ocultar chave' : 'Mostrar chave'}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:text-ink cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface-subtle active:scale-90 transition-all cursor-pointer"
                 >
-                  {showKey ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
+                  <span
+                    key={showKey ? 'hide-key' : 'show-key'}
+                    className="inline-flex items-center justify-center revisa-icon-swap"
+                  >
+                    {showKey ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </span>
                 </button>
               </div>
             </div>
@@ -296,9 +337,9 @@ export function GeminiConfigCard({ uid }: GeminiConfigCardProps) {
               href="https://aistudio.google.com/app/apikey"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-ai hover:underline"
+              className="group inline-flex items-center gap-1.5 text-xs font-medium text-ai hover:underline"
             >
-              <ExternalLink className="h-3.5 w-3.5" />
+              <ExternalLink className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               <span>Obter chave gratuita no Google AI Studio</span>
             </a>
           </div>
@@ -333,18 +374,18 @@ export function GeminiConfigCard({ uid }: GeminiConfigCardProps) {
                   type="button"
                   onClick={openEditor}
                   aria-label="Editar chave Gemini"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:text-ink hover:bg-surface cursor-pointer"
+                  className="group/edit inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:text-ink hover:bg-surface active:scale-90 transition-all cursor-pointer"
                 >
-                  <Pencil className="h-3.5 w-3.5" />
+                  <Pencil className="h-3.5 w-3.5 transition-transform duration-200 group-hover/edit:-rotate-12" />
                 </button>
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => void handleRemove()}
                   aria-label="Remover chave Gemini"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:text-[var(--status-overdue-text)] hover:bg-[var(--status-overdue-bg)] cursor-pointer"
+                  className="group/del inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:text-[var(--status-overdue-text)] hover:bg-[var(--status-overdue-bg)] active:scale-90 transition-all cursor-pointer"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3.5 w-3.5 transition-transform duration-200 group-hover/del:scale-110" />
                 </button>
               </div>
             </div>

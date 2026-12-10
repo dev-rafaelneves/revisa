@@ -132,7 +132,21 @@ export function GoogleDriveCard({ uid }: GoogleDriveCardProps) {
   }
 
   return (
-    <Card elevated>
+    <Card
+      elevated
+      className={`relative overflow-hidden transition-colors duration-300 ${
+        connecting ? 'border-brand/45' : ''
+      }`}
+    >
+      {connecting ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] overflow-hidden bg-brand/15"
+        >
+          <div className="h-full w-1/2 bg-gradient-to-r from-transparent via-emerald-400 to-transparent revisa-scan-shimmer" />
+        </div>
+      ) : null}
+
       <CardHeader
         eyebrow="Armazenamento Privado"
         title="Google Drive Pessoal"
@@ -184,7 +198,7 @@ export function GoogleDriveCard({ uid }: GoogleDriveCardProps) {
         {feedback ? (
           <div
             role="status"
-            className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium flex items-start gap-2 ${
+            className={`revisa-alert-reveal rounded-xl border px-3.5 py-2.5 text-xs font-medium flex items-start gap-2 ${
               feedback.ok
                 ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]'
                 : 'border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] text-[var(--status-overdue-text)]'
@@ -201,11 +215,11 @@ export function GoogleDriveCard({ uid }: GoogleDriveCardProps) {
 
         {isLinked ? (
           <div className="flex flex-wrap gap-2 text-xs text-ink-secondary">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-subtle px-2.5 py-1">
+            <span className="revisa-pill-pop inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-subtle px-2.5 py-1">
               <FolderCheck className="h-3.5 w-3.5 text-brand" />
               Revisa/Manuais
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-subtle px-2.5 py-1">
+            <span className="revisa-pill-pop inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-subtle px-2.5 py-1">
               <FolderCheck className="h-3.5 w-3.5 text-brand" />
               Revisa/Comprovantes
             </span>
@@ -222,7 +236,7 @@ export function GoogleDriveCard({ uid }: GoogleDriveCardProps) {
               connecting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : isLinked ? (
-                <RefreshCw className="h-3.5 w-3.5" />
+                <RefreshCw className="h-3.5 w-3.5 transition-transform duration-500 group-hover:rotate-180" />
               ) : (
                 <HardDrive className="h-3.5 w-3.5" />
               )

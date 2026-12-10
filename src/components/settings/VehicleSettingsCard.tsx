@@ -57,6 +57,19 @@ export function VehicleSettingsCard({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
+  const [isShaking, setIsShaking] = useState(false);
+
+  function triggerShake() {
+    setIsShaking(false);
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.requestAnimationFrame === 'function'
+    ) {
+      window.requestAnimationFrame(() => setIsShaking(true));
+    } else {
+      setIsShaking(true);
+    }
+  }
 
   useEffect(() => {
     if (!editOpen || !vehicle) return;
@@ -69,6 +82,7 @@ export function VehicleSettingsCard({
     setNickname(vehicle.nickname ?? '');
     setMonthlyKm(String(vehicle.estimatedMonthlyKm));
     setError(null);
+    setIsShaking(false);
   }, [editOpen, vehicle]);
 
   async function handleSaveVehicle(event: FormEvent) {
@@ -80,14 +94,17 @@ export function VehicleSettingsCard({
     const parsedMonthly = Number(monthlyKm);
     if (!brand.trim() || !model.trim()) {
       setError('Informe a marca e o modelo do veículo.');
+      triggerShake();
       return;
     }
     if (!Number.isInteger(parsedYear) || parsedYear < 1950 || parsedYear > 2100) {
       setError('Informe um ano válido.');
+      triggerShake();
       return;
     }
     if (!Number.isFinite(parsedMonthly) || parsedMonthly <= 0) {
       setError('Informe uma estimativa mensal válida em km/mês.');
+      triggerShake();
       return;
     }
 
@@ -110,6 +127,7 @@ export function VehicleSettingsCard({
       setError(
         err instanceof Error ? err.message : 'Erro ao atualizar veículo.',
       );
+      triggerShake();
     } finally {
       setSaving(false);
     }
@@ -143,7 +161,7 @@ export function VehicleSettingsCard({
         {savedBanner ? (
           <div
             role="status"
-            className="rounded-xl border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--status-ok-text)] flex items-center gap-2"
+            className="revisa-alert-reveal rounded-xl border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--status-ok-text)] flex items-center gap-2"
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{savedBanner}</span>
@@ -164,10 +182,10 @@ export function VehicleSettingsCard({
                   href={vehicle.manualFile.webViewLink}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-brand hover:underline shrink-0"
+                  className="group inline-flex items-center gap-1 font-semibold text-brand hover:underline shrink-0"
                 >
                   <span>Abrir no Drive</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
+                  <ExternalLink className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </a>
               </div>
             ) : null}
@@ -235,13 +253,14 @@ export function VehicleSettingsCard({
         <form
           id="edit-vehicle-form"
           onSubmit={(e) => void handleSaveVehicle(e)}
-          className="space-y-3.5"
+          onAnimationEnd={() => setIsShaking(false)}
+          className={`space-y-3.5 ${isShaking ? 'revisa-shake' : ''}`}
           noValidate
         >
           {error ? (
             <div
               role="alert"
-              className="rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2"
+              className="revisa-alert-reveal rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2"
             >
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{error}</span>

@@ -46,10 +46,36 @@ export function PushAlertsCard({
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [testingPush, setTestingPush] = useState(false);
+  const [isShaking, setIsShaking] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
   const [feedback, setFeedback] = useState<{
     ok: boolean;
     message: string;
   } | null>(null);
+
+  function triggerShake() {
+    setIsShaking(false);
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.requestAnimationFrame === 'function'
+    ) {
+      window.requestAnimationFrame(() => setIsShaking(true));
+    } else {
+      setIsShaking(true);
+    }
+  }
+
+  function triggerSavedFlash() {
+    setSavedFlash(false);
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.requestAnimationFrame === 'function'
+    ) {
+      window.requestAnimationFrame(() => setSavedFlash(true));
+    } else {
+      setSavedFlash(true);
+    }
+  }
 
   useEffect(() => {
     setLeadDaysInput(String(settings.alertLeadDays));
@@ -81,6 +107,7 @@ export function PushAlertsCard({
         ok: false,
         message: 'Informe a antecedência em dias entre 1 e 365.',
       });
+      triggerShake();
       return;
     }
     if (!Number.isFinite(km) || km < 100 || km > 20000) {
@@ -88,6 +115,7 @@ export function PushAlertsCard({
         ok: false,
         message: 'Informe a antecedência em km entre 100 e 20.000.',
       });
+      triggerShake();
       return;
     }
 
@@ -98,11 +126,13 @@ export function PushAlertsCard({
         alertLeadKm: km,
       });
       await onSettingsUpdated();
+      triggerSavedFlash();
       setFeedback({
         ok: true,
         message: `Antecedência atualizada: avisaremos com ${days} dias ou ${km.toLocaleString('pt-BR')} km antes.`,
       });
     } catch (err) {
+      triggerShake();
       setFeedback({
         ok: false,
         message:
@@ -187,8 +217,24 @@ export function PushAlertsCard({
     }
   }
 
+  const isBusy = pushBusy || testingPush || savingThresholds;
+
   return (
-    <Card elevated className="space-y-4">
+    <Card
+      elevated
+      className={`relative overflow-hidden space-y-4 transition-colors duration-300 ${
+        isBusy ? 'border-brand/45' : ''
+      }`}
+    >
+      {isBusy ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] overflow-hidden bg-brand/15"
+        >
+          <div className="h-full w-1/2 bg-gradient-to-r from-transparent via-emerald-400 to-transparent revisa-scan-shimmer" />
+        </div>
+      ) : null}
+
       <CardHeader
         eyebrow="Notificações Diárias"
         title="Lembretes Antecipados & Web Push"
@@ -215,7 +261,7 @@ export function PushAlertsCard({
       {feedback ? (
         <div
           role="status"
-          className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium flex items-start gap-2 ${
+          className={`revisa-alert-reveal rounded-xl border px-3.5 py-2.5 text-xs font-medium flex items-start gap-2 ${
             feedback.ok
               ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]'
               : 'border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] text-[var(--status-overdue-text)]'
@@ -233,7 +279,13 @@ export function PushAlertsCard({
       {/* Configuração de antecedência */}
       <form
         onSubmit={(e) => void handleSaveThresholds(e)}
-        className="rounded-xl border border-line bg-surface-subtle/60 p-3.5 space-y-3"
+        onAnimationEnd={() => {
+          setIsShaking(false);
+          setSavedFlash(false);
+        }}
+        className={`rounded-xl border border-line bg-surface-subtle/60 p-3.5 space-y-3 ${
+          isShaking ? 'revisa-shake' : savedFlash ? 'revisa-value-flash' : ''
+        }`}
         noValidate
       >
         <div className="text-xs font-semibold text-ink">
