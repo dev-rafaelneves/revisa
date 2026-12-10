@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import {
   Calendar,
   CheckCircle2,
@@ -75,6 +76,7 @@ function formatRemainingDays(remainingDays: number): string {
 
 interface MaintenanceItemCardProps {
   evaluated: EvaluatedMaintenanceItem;
+  animationIndex?: number;
   onComplete: (evaluated: EvaluatedMaintenanceItem) => void;
   onEdit: (evaluated: EvaluatedMaintenanceItem) => void;
   onDelete: (evaluated: EvaluatedMaintenanceItem) => void;
@@ -82,6 +84,7 @@ interface MaintenanceItemCardProps {
 
 export function MaintenanceItemCard({
   evaluated,
+  animationIndex = 0,
   onComplete,
   onEdit,
   onDelete,
@@ -100,15 +103,21 @@ export function MaintenanceItemCard({
   const isDocument = item.kind === 'document';
 
   return (
-    <Card
-      elevated
-      className="relative overflow-hidden pl-5 sm:pl-6 space-y-4 transition-all duration-150 hover:border-line-strong"
+    <div
+      style={
+        { '--item-index': Math.min(animationIndex, 8) } as CSSProperties
+      }
+      className="revisa-checklist-pop"
     >
-      {/* Filete lateral semáforo de instrumento */}
-      <span
-        aria-hidden="true"
-        className={`absolute left-0 inset-y-0 w-[3.5px] ${BAR_COLORS[status]}`}
-      />
+      <Card
+        elevated
+        className="group/card relative overflow-hidden pl-5 sm:pl-6 space-y-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-line-strong"
+      >
+        {/* Filete lateral semáforo de instrumento */}
+        <span
+          aria-hidden="true"
+          className={`absolute left-0 inset-y-0 w-[3.5px] group-hover/card:w-[4.5px] transition-all duration-200 ${BAR_COLORS[status]}`}
+        />
 
       {/* Cabeçalho do item */}
       <div className="flex items-start justify-between gap-3">
@@ -176,7 +185,7 @@ export function MaintenanceItemCard({
               className="h-1.5 w-full rounded-full bg-line overflow-hidden"
             >
               <div
-                className={`h-full rounded-full transition-all duration-500 ease-out ${BAR_COLORS[kmStatus ?? 'ok']}`}
+                className={`revisa-bar-fill h-full rounded-full transition-all duration-500 ease-out ${BAR_COLORS[kmStatus ?? 'ok']}`}
                 style={{ width: `${Math.max(4, kmProgressPercent ?? 0)}%` }}
               />
             </div>
@@ -205,7 +214,7 @@ export function MaintenanceItemCard({
               className="h-1.5 w-full rounded-full bg-line overflow-hidden"
             >
               <div
-                className={`h-full rounded-full transition-all duration-500 ease-out ${BAR_COLORS[dateStatus ?? 'ok']}`}
+                className={`revisa-bar-fill h-full rounded-full transition-all duration-500 ease-out ${BAR_COLORS[dateStatus ?? 'ok']}`}
                 style={{ width: `${Math.max(4, dateProgressPercent ?? 0)}%` }}
               />
             </div>
@@ -244,20 +253,21 @@ export function MaintenanceItemCard({
             type="button"
             onClick={() => onEdit(evaluated)}
             aria-label={`Editar ${item.title}`}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-subtle/60 text-ink-secondary hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
+            className="group/edit inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-subtle/60 text-ink-secondary hover:text-ink hover:border-line-strong active:scale-90 transition-all duration-150 cursor-pointer"
           >
-            <Pencil className="h-3.5 w-3.5" />
+            <Pencil className="h-3.5 w-3.5 transition-transform duration-200 group-hover/edit:-rotate-12" />
           </button>
           <button
             type="button"
             onClick={() => onDelete(evaluated)}
             aria-label={`Excluir ${item.title}`}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-subtle/60 text-ink-secondary hover:text-[var(--status-overdue-text)] hover:border-[var(--status-overdue-border)] hover:bg-[var(--status-overdue-bg)] transition-colors cursor-pointer"
+            className="group/del inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-subtle/60 text-ink-secondary hover:text-[var(--status-overdue-text)] hover:border-[var(--status-overdue-border)] hover:bg-[var(--status-overdue-bg)] active:scale-90 transition-all duration-150 cursor-pointer"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="h-3.5 w-3.5 transition-transform duration-200 group-hover/del:scale-110" />
           </button>
         </div>
       </div>
     </Card>
+    </div>
   );
 }

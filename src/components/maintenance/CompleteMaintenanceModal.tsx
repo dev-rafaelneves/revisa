@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+} from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -6,6 +14,7 @@ import {
   HardDrive,
   Loader2,
   Receipt,
+  X,
 } from 'lucide-react';
 import { formatIsoDate } from '../../domain/dateUtils';
 import { recalculateItemAfterCompletion } from '../../domain/maintenanceEngine';
@@ -82,6 +91,10 @@ export function CompleteMaintenanceModal({
   const [activeFolders, setActiveFolders] = useState(settings.driveFolderIds);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [isShaking, setIsShaking] = useState(false);
+  const [previewFlash, setPreviewFlash] = useState(false);
+  const prevPreviewKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!open || !item) return;
@@ -96,6 +109,10 @@ export function CompleteMaintenanceModal({
     setDriveConnectedNow(Boolean(getCachedDriveSession()));
     setActiveFolders(settings.driveFolderIds);
     setError(null);
+    setIsDraggingFile(false);
+    setIsShaking(false);
+    setPreviewFlash(false);
+    prevPreviewKeyRef.current = null;
   }, [open, item, vehicle.currentOdometerKm, suggestedOdometerKm, settings.driveFolderIds]);
 
   const parsedKm = Math.max(0, Math.round(Number(doneKmInput) || 0));
@@ -116,21 +133,79 @@ export function CompleteMaintenanceModal({
     }
   }, [item, parsedKm, doneDate, overrideNextDate]);
 
+  const previewKey = previewNext
+    ? `${previewNext.nextDueKm ?? ''}|${previewNext.nextDueDate ?? ''}`
+    : null;
+
+  useEffect(() => {
+    if (!open || !previewKey) return;
+    if (
+      prevPreviewKeyRef.current !== null &&
+      prevPreviewKeyRef.current !== previewKey
+    ) {
+      setPreviewFlash(true);
+    }
+    prevPreviewKeyRef.current = previewKey;
+  }, [open, previewKey]);
+
   if (!item) return null;
   const targetItem = item;
 
-  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+  function triggerShake() {
+    setIsShaking(false);
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.requestAnimationFrame === 'function'
+    ) {
+      window.requestAnimationFrame(() => setIsShaking(true));
+    } else {
+      setIsShaking(true);
+    }
+  }
+
+  function formatFileSize(bytes: number): string {
+    if (bytes >= 1024 * 1024) {
+      return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+    }
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  function applyAttachmentFile(file: File | null) {
     setError(null);
-    const file = e.target.files?.[0] ?? null;
     if (!file) {
       setAttachmentFile(null);
       return;
     }
     if (file.size > MAX_ATTACHMENT_BYTES) {
       setError('O comprovante/NF deve ter no máximo 15 MB.');
+      triggerShake();
       return;
     }
     setAttachmentFile(file);
+  }
+
+  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+    applyAttachmentFile(e.target.files?.[0] ?? null);
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    if (!isDraggingFile) setIsDraggingFile(true);
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsDraggingFile(false);
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDraggingFile(false);
+    const file = event.dataTransfer.files?.[0] ?? null;
+    if (file) {
+      applyAttachmentFile(file);
+    }
   }
 
   async function handleQuickConnectDrive() {
@@ -161,10 +236,12 @@ export function CompleteMaintenanceModal({
 
     if (!doneDate) {
       setError('Informe a data de conclusão.');
+      triggerShake();
       return;
     }
     if (doneKmInput.trim() === '' || !Number.isFinite(Number(doneKmInput)) || Number(doneKmInput) < 0) {
       setError('Informe o odômetro válido (km ≥ 0).');
+      triggerShake();
       return;
     }
 
@@ -250,6 +327,7 @@ export function CompleteMaintenanceModal({
           ? err.message
           : 'Erro ao registrar conclusão da revisão.',
       );
+      triggerShake();
     } finally {
       setSaving(false);
     }
@@ -294,13 +372,14 @@ export function CompleteMaintenanceModal({
       <form
         id="complete-maintenance-form"
         onSubmit={(e) => void handleSubmit(e)}
-        className="space-y-4"
+        onAnimationEnd={() => setIsShaking(false)}
+        className={`space-y-4 ${isShaking ? 'revisa-shake' : ''}`}
         noValidate
       >
         {error ? (
           <div
             role="alert"
-            className="rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2"
+            className="revisa-alert-reveal rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2"
           >
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{error}</span>
@@ -345,9 +424,14 @@ export function CompleteMaintenanceModal({
           </div>
         </div>
 
-        {/* Preview do recálculo automático */}
+        {/* Preview do recálculo automático com flash tátil */}
         {previewNext ? (
-          <div className="rounded-xl border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] p-3 space-y-1">
+          <div
+            onAnimationEnd={() => setPreviewFlash(false)}
+            className={`rounded-xl border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] p-3 space-y-1 transition-all duration-200 ${
+              previewFlash ? 'revisa-value-flash' : ''
+            }`}
+          >
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--status-ok-text)]">
               Próximo ciclo recalculado automaticamente
             </div>
@@ -433,32 +517,74 @@ export function CompleteMaintenanceModal({
           </label>
         </div>
 
-        {/* Anexo de NF / Comprovante no Google Drive */}
-        <div className="rounded-xl border border-dashed border-line bg-surface-subtle p-3.5 space-y-2.5">
+        {/* Anexo de NF / Comprovante no Google Drive com Drag & Drop */}
+        <div
+          onDragEnter={handleDragOver}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className={`rounded-xl border border-dashed p-3.5 space-y-2.5 transition-all duration-200 ${
+            isDraggingFile
+              ? 'border-brand bg-brand-soft/70 scale-[1.01] shadow-xs'
+              : attachmentFile
+                ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)]/60'
+                : 'border-line bg-surface-subtle hover:border-brand/50'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-start gap-2 min-w-0">
-              <FileUp className="h-4 w-4 text-brand shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2.5 min-w-0">
+              <span
+                key={attachmentFile ? 'nf-ok' : 'nf-idle'}
+                className={`mt-0.5 inline-flex shrink-0 revisa-icon-swap ${
+                  attachmentFile ? 'text-[var(--status-ok-text)]' : 'text-brand'
+                }`}
+              >
+                {attachmentFile ? (
+                  <CheckCircle2 className="h-4 w-4" />
+                ) : (
+                  <FileUp className="h-4 w-4" />
+                )}
+              </span>
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-ink truncate">
-                  {attachmentFile
-                    ? attachmentFile.name
-                    : 'Anexar Nota Fiscal / Comprovante (Google Drive)'}
+                  {isDraggingFile
+                    ? 'Solte a Nota Fiscal ou comprovante aqui'
+                    : attachmentFile
+                      ? attachmentFile.name
+                      : 'Anexar ou arrastar NF / Comprovante (Google Drive)'}
                 </div>
                 <p className="text-[11px] text-ink-secondary">
-                  Salvo em Revisa/Comprovantes/ para valorizar o histórico do
-                  veículo.
+                  {attachmentFile ? (
+                    <span className="font-mono-tech text-[var(--status-ok-text)]">
+                      Pronto para envio • {formatFileSize(attachmentFile.size)}
+                    </span>
+                  ) : (
+                    'Salvo em Revisa/Comprovantes/ para valorizar o histórico do veículo.'
+                  )}
                 </p>
               </div>
             </div>
-            <label className="inline-flex items-center justify-center h-8 px-3 rounded-lg border border-line bg-surface text-xs font-semibold text-ink hover:bg-canvas cursor-pointer shrink-0">
-              <span>{attachmentFile ? 'Trocar' : 'Anexar'}</span>
-              <input
-                type="file"
-                accept="image/*,application/pdf"
-                onChange={handleFileChange}
-                className="sr-only"
-              />
-            </label>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {attachmentFile ? (
+                <button
+                  type="button"
+                  aria-label="Remover comprovante anexado"
+                  onClick={() => setAttachmentFile(null)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-muted hover:text-ink hover:border-line-strong active:scale-90 transition-all cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+              <label className="inline-flex items-center justify-center h-8 px-3 rounded-lg border border-line bg-surface text-xs font-semibold text-ink hover:bg-canvas active:scale-95 transition-all cursor-pointer shrink-0">
+                <span>{attachmentFile ? 'Trocar' : 'Anexar'}</span>
+                <input
+                  type="file"
+                  accept="image/*,application/pdf"
+                  onChange={handleFileChange}
+                  className="sr-only"
+                />
+              </label>
+            </div>
           </div>
 
           {attachmentFile && (!driveConnectedNow || !activeFolders?.receipts) ? (

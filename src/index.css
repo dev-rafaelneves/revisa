@@ -483,6 +483,15 @@
   }
 }
 
+@keyframes revisaBarFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 .revisa-enter {
   animation: revisaFadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -594,6 +603,11 @@
   animation: revisaHeroArcSweep 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.1s backwards;
 }
 
+.revisa-bar-fill {
+  transform-origin: left center;
+  animation: revisaBarFill 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.08s backwards;
+}
+
 /* Reflexo especular diagonal no botão primário usinado */
 .revisa-btn-sheen {
   position: relative;
@@ -677,7 +691,8 @@
   .revisa-tab-pop,
   .revisa-backdrop-in,
   .revisa-modal-panel,
-  .revisa-hero-arc-sweep {
+  .revisa-hero-arc-sweep,
+  .revisa-bar-fill {
     animation: none;
   }
 

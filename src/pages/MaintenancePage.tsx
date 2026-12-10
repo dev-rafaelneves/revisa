@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+} from 'react';
 import {
   AlertCircle,
   ExternalLink,
@@ -11,6 +18,7 @@ import {
   Search,
   Sparkles,
   Wrench,
+  X,
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { CompleteMaintenanceModal } from '../components/maintenance/CompleteMaintenanceModal';
@@ -60,6 +68,15 @@ export function MaintenancePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [filter, setFilter] = useState<FilterKey>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const telemetryStripRef = useRef<HTMLElement | null>(null);
+
+  function handleTelemetryMouseMove(event: MouseEvent<HTMLElement>) {
+    const el = telemetryStripRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+    el.style.setProperty('--my', `${event.clientY - rect.top}px`);
+  }
 
   useEffect(() => {
     const param = searchParams.get('filtro');
@@ -221,8 +238,10 @@ export function MaintenancePage() {
       {/* Faixa Cockpit Obsidiana de Telemetria do Plano */}
       {odometer ? (
         <section
+          ref={telemetryStripRef}
+          onMouseMove={handleTelemetryMouseMove}
           aria-label="Telemetria do plano preventivo"
-          className="relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[var(--cockpit-bg)] text-slate-100 p-4 sm:p-5 space-y-4 shadow-[0_20px_48px_-22px_rgba(9,11,14,0.55)] revisa-enter"
+          className="revisa-spotlight-card relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[var(--cockpit-bg)] text-slate-100 p-4 sm:p-5 space-y-4 shadow-[0_20px_48px_-22px_rgba(9,11,14,0.55)] revisa-enter"
         >
           <div
             aria-hidden="true"
@@ -265,19 +284,19 @@ export function MaintenancePage() {
             <div className="h-2 w-full rounded-full bg-white/[0.08] overflow-hidden flex gap-0.5">
               {summary.overdue > 0 ? (
                 <div
-                  className="h-full bg-rose-500 transition-all duration-500"
+                  className="revisa-bar-fill h-full bg-rose-500 transition-all duration-500"
                   style={{ width: `${overduePct}%` }}
                 />
               ) : null}
               {summary.upcoming > 0 ? (
                 <div
-                  className="h-full bg-amber-400 transition-all duration-500"
+                  className="revisa-bar-fill h-full bg-amber-400 transition-all duration-500"
                   style={{ width: `${upcomingPct}%` }}
                 />
               ) : null}
               {summary.ok > 0 ? (
                 <div
-                  className="h-full bg-emerald-400 transition-all duration-500"
+                  className="revisa-bar-fill h-full bg-emerald-400 transition-all duration-500"
                   style={{ width: `${okPct}%` }}
                 />
               ) : null}
@@ -286,7 +305,12 @@ export function MaintenancePage() {
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono-tech text-[10px] uppercase tracking-[0.12em]">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="inline-flex items-center gap-1.5 text-rose-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+                  <span className="relative flex h-1.5 w-1.5">
+                    {summary.overdue > 0 ? (
+                      <span className="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 animate-ping" />
+                    ) : null}
+                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-rose-400" />
+                  </span>
                   {summary.overdue} atrasado(s)
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-amber-300">
@@ -309,7 +333,7 @@ export function MaintenancePage() {
       {pageError ? (
         <div
           role="alert"
-          className="rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3.5 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2"
+          className="revisa-alert-reveal rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3.5 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2"
         >
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
           <span>{pageError}</span>
@@ -332,7 +356,7 @@ export function MaintenancePage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setFilter(f.key)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-95 cursor-pointer ${
                   active
                     ? 'border-line-strong bg-action text-action-ink shadow-xs'
                     : 'border-line bg-surface text-ink-secondary hover:text-ink hover:border-line-strong'
@@ -340,7 +364,7 @@ export function MaintenancePage() {
               >
                 <span>{f.label}</span>
                 <span
-                  className={`rounded-md px-1.5 py-0.5 font-mono-tech text-[10px] ${
+                  className={`rounded-md px-1.5 py-0.5 font-mono-tech text-[10px] tabular-nums transition-colors duration-150 ${
                     active
                       ? 'bg-white/15 dark:bg-black/15'
                       : 'bg-surface-subtle text-ink-muted'
@@ -354,25 +378,40 @@ export function MaintenancePage() {
         </div>
 
         <div className="relative w-full sm:w-64 group">
-          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted group-focus-within:text-brand transition-colors" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted group-focus-within:text-brand group-focus-within:scale-110 transition-all duration-200" />
           <input
             type="search"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Buscar revisão ou documento..."
             aria-label="Buscar revisão ou documento"
-            className="w-full h-10 rounded-xl border border-line bg-surface pl-9 pr-3 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 transition-all"
+            className="w-full h-10 rounded-xl border border-line bg-surface pl-9 pr-8 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 transition-all duration-200"
           />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 left-3 right-3 h-[2px] rounded-full origin-center scale-x-0 opacity-0 bg-brand transition-all duration-300 ease-out group-focus-within:scale-x-100 group-focus-within:opacity-100"
+          />
+          {searchTerm ? (
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              aria-label="Limpar busca"
+              className="revisa-pill-pop absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-md text-ink-muted hover:text-ink hover:bg-surface-subtle active:scale-90 transition-all cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
         </div>
       </div>
 
       {/* Lista de revisões avaliadas */}
       {filteredItems.length > 0 ? (
-        <div className="space-y-3.5 revisa-enter-delay-1">
-          {filteredItems.map((evaluated) => (
+        <div key={filter} className="space-y-3.5">
+          {filteredItems.map((evaluated, index) => (
             <MaintenanceItemCard
               key={evaluated.item.id}
               evaluated={evaluated}
+              animationIndex={index}
               onComplete={(entry) => setCompletingItem(entry.item)}
               onEdit={handleOpenEdit}
               onDelete={(entry) => setDeletingItem(entry.item)}
@@ -380,7 +419,7 @@ export function MaintenancePage() {
           ))}
         </div>
       ) : (
-        <Card elevated className="py-12 text-center space-y-3">
+        <Card elevated className="revisa-alert-reveal py-12 text-center space-y-3">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-line bg-surface-subtle text-ink-muted">
             {filter === 'documents' ? (
               <FileText className="h-5 w-5" />
@@ -433,14 +472,17 @@ export function MaintenancePage() {
 
         {maintenanceLogs.length > 0 ? (
           <div className="mt-5 ml-2.5 border-l border-line pl-5 space-y-4">
-            {maintenanceLogs.slice(0, 10).map((log) => (
+            {maintenanceLogs.slice(0, 10).map((log, index) => (
               <div
                 key={log.id}
-                className="relative rounded-xl border border-line bg-surface-subtle/40 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                style={
+                  { '--item-index': Math.min(index, 8) } as CSSProperties
+                }
+                className="revisa-checklist-pop group relative rounded-xl border border-line bg-surface-subtle/40 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-200 hover:border-line-strong hover:bg-surface-subtle/70"
               >
                 <span
                   aria-hidden="true"
-                  className="absolute -left-[25px] top-4 h-2.5 w-2.5 rounded-full bg-brand ring-4 ring-[var(--bg-surface)]"
+                  className="absolute -left-[25px] top-4 h-2.5 w-2.5 rounded-full bg-brand ring-4 ring-[var(--bg-surface)] transition-all duration-200 group-hover:scale-125 group-hover:shadow-[0_0_10px_rgba(16,185,129,0.55)]"
                 />
                 <div className="space-y-0.5 min-w-0">
                   <div className="font-display text-sm font-semibold text-ink">
@@ -458,7 +500,7 @@ export function MaintenancePage() {
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   {log.cost !== undefined && log.cost > 0 ? (
-                    <span className="rounded-lg border border-line bg-surface px-2.5 py-1 font-mono-tech text-xs font-semibold text-ink">
+                    <span className="rounded-lg border border-line bg-surface px-2.5 py-1 font-mono-tech text-xs font-semibold text-ink tabular-nums">
                       {formatCurrencyBrl(log.cost)}
                     </span>
                   ) : null}
@@ -468,11 +510,11 @@ export function MaintenancePage() {
                       href={att.webViewLink}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1 font-mono-tech text-[11px] font-semibold text-brand-soft-text hover:opacity-90 transition-opacity"
+                      className="group/nf inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1 font-mono-tech text-[11px] font-semibold text-brand-soft-text hover:opacity-90 active:scale-95 transition-all"
                     >
                       <Paperclip className="h-3 w-3" />
                       <span>NF</span>
-                      <ExternalLink className="h-3 w-3" />
+                      <ExternalLink className="h-3 w-3 transition-transform duration-200 group-hover/nf:translate-x-0.5 group-hover/nf:-translate-y-0.5" />
                     </a>
                   ))}
                 </div>

@@ -1,4 +1,10 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import {
+  useEffect,
+  useState,
+  type CSSProperties,
+  type ChangeEvent,
+  type DragEvent,
+} from 'react';
 import {
   AlertCircle,
   Check,
@@ -7,6 +13,7 @@ import {
   HardDrive,
   Loader2,
   Sparkles,
+  X,
 } from 'lucide-react';
 import type {
   DriveFileRef,
@@ -72,6 +79,7 @@ export function ManualPdfImportModal({
   const [modelUsed, setModelUsed] = useState<string | null>(null);
   const [extracted, setExtracted] = useState<ExtractedDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [isDraggingPdf, setIsDraggingPdf] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -81,11 +89,18 @@ export function ManualPdfImportModal({
     setModelUsed(null);
     setExtracted([]);
     setError(null);
+    setIsDraggingPdf(false);
   }, [open]);
 
-  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+  function formatPdfSize(bytes: number): string {
+    if (bytes >= 1024 * 1024) {
+      return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+    }
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  function applyPdfFile(file: File | null) {
     setError(null);
-    const file = e.target.files?.[0] ?? null;
     if (!file) {
       setPdfFile(null);
       return;
@@ -102,6 +117,30 @@ export function ManualPdfImportModal({
       return;
     }
     setPdfFile(file);
+  }
+
+  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+    applyPdfFile(e.target.files?.[0] ?? null);
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    if (!isDraggingPdf) setIsDraggingPdf(true);
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsDraggingPdf(false);
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDraggingPdf(false);
+    const file = event.dataTransfer.files?.[0] ?? null;
+    if (file) {
+      applyPdfFile(file);
+    }
   }
 
   async function runExtraction(useSavedDriveManual = false) {
@@ -292,7 +331,7 @@ export function ManualPdfImportModal({
         {error ? (
           <div
             role="alert"
-            className="rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2"
+            className="revisa-alert-reveal rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2"
           >
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{error}</span>
@@ -318,32 +357,84 @@ export function ManualPdfImportModal({
           </div>
         ) : null}
 
-        {/* Upload de PDF local */}
-        <div className="rounded-xl border border-dashed border-line bg-surface-subtle p-4 space-y-3">
+        {/* Upload de PDF local com Drag & Drop + Varredura Neural */}
+        <div
+          data-testid="manual-pdf-dropzone"
+          onDragEnter={handleDragOver}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className={`relative overflow-hidden rounded-xl border border-dashed p-4 space-y-3 transition-all duration-200 ${
+            isDraggingPdf
+              ? 'border-ai bg-ai-soft/70 scale-[1.01] shadow-xs'
+              : pdfFile
+                ? 'border-[var(--status-ok-border)] bg-[var(--status-ok-bg)]/55'
+                : 'border-line bg-surface-subtle hover:border-ai/60'
+          }`}
+        >
+          {extracting ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] overflow-hidden bg-ai/15"
+            >
+              <div className="h-full w-1/2 bg-gradient-to-r from-transparent via-blue-500 to-emerald-400 revisa-scan-shimmer" />
+            </div>
+          ) : null}
+
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5 min-w-0">
-              <FileUp className="h-4 w-4 text-ai shrink-0 mt-0.5" />
+              <span
+                key={pdfFile ? 'pdf-ready' : 'pdf-empty'}
+                className={`mt-0.5 inline-flex shrink-0 revisa-icon-swap ${
+                  pdfFile ? 'text-[var(--status-ok-text)]' : 'text-ai'
+                }`}
+              >
+                {pdfFile ? (
+                  <CheckCircle2 className="h-4 w-4" />
+                ) : (
+                  <FileUp className="h-4 w-4" />
+                )}
+              </span>
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-ink truncate">
-                  {pdfFile
-                    ? pdfFile.name
-                    : 'Selecione o PDF do manual do proprietário'}
+                  {isDraggingPdf
+                    ? 'Solte o PDF do manual aqui'
+                    : pdfFile
+                      ? pdfFile.name
+                      : 'Selecione ou arraste o PDF do manual do proprietário'}
                 </div>
                 <p className="text-[11px] text-ink-secondary">
-                  Até 15 MB • O Gemini lê a tabela de revisões oficiais e gera o
-                  cronograma.
+                  {pdfFile ? (
+                    <span className="font-mono-tech text-[var(--status-ok-text)]">
+                      PDF pronto • {formatPdfSize(pdfFile.size)}
+                    </span>
+                  ) : (
+                    'Até 15 MB • O Gemini lê a tabela de revisões oficiais e gera o cronograma.'
+                  )}
                 </p>
               </div>
             </div>
-            <label className="inline-flex items-center justify-center h-9 px-3 rounded-xl border border-line bg-surface text-xs font-semibold text-ink hover:bg-canvas cursor-pointer shrink-0">
-              <span>{pdfFile ? 'Trocar PDF' : 'Escolher PDF'}</span>
-              <input
-                type="file"
-                accept="application/pdf"
-                onChange={handleFileChange}
-                className="sr-only"
-              />
-            </label>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {pdfFile ? (
+                <button
+                  type="button"
+                  aria-label="Remover PDF selecionado"
+                  onClick={() => setPdfFile(null)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface text-ink-muted hover:text-ink hover:border-line-strong active:scale-90 transition-all cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+              <label className="inline-flex items-center justify-center h-9 px-3 rounded-xl border border-line bg-surface text-xs font-semibold text-ink hover:bg-canvas active:scale-95 transition-all cursor-pointer shrink-0">
+                <span>{pdfFile ? 'Trocar PDF' : 'Escolher PDF'}</span>
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  onChange={handleFileChange}
+                  className="sr-only"
+                />
+              </label>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -377,9 +468,34 @@ export function ManualPdfImportModal({
           </div>
         </div>
 
+        {/* Estado neural enquanto Gemini extrai o PDF */}
+        {extracting ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="revisa-alert-reveal rounded-xl border border-ai/25 bg-surface-subtle/50 p-3.5 space-y-2.5"
+          >
+            <div className="flex items-center gap-2 text-xs font-medium text-ai">
+              <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+              <span>Lendo intervalos e especificações do manual com Gemini...</span>
+            </div>
+            <div className="space-y-2">
+              {[0, 1, 2].map((row) => (
+                <div
+                  key={row}
+                  className="rounded-lg border border-line/70 bg-surface/70 p-2.5 space-y-1.5 animate-pulse"
+                >
+                  <div className="h-3 w-2/5 rounded bg-surface-subtle" />
+                  <div className="h-2.5 w-3/5 rounded bg-surface-subtle/80" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         {/* Lista extraída para revisão */}
-        {extracted.length > 0 ? (
-          <div className="space-y-3">
+        {!extracting && extracted.length > 0 ? (
+          <div className="space-y-3 revisa-alert-reveal">
             {modelUsed ? (
               <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--status-ok-text)]">
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -393,13 +509,21 @@ export function ManualPdfImportModal({
               <button
                 type="button"
                 onClick={() => setApplyMode('merge')}
-                className={`rounded-xl border p-2.5 text-left text-xs transition-colors cursor-pointer ${
+                className={`rounded-xl border p-2.5 text-left text-xs transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer ${
                   applyMode === 'merge'
-                    ? 'border-brand bg-brand-soft text-brand-soft-text font-semibold'
-                    : 'border-line bg-surface-subtle text-ink-secondary'
+                    ? 'border-brand bg-brand-soft text-brand-soft-text font-semibold shadow-xs'
+                    : 'border-line bg-surface-subtle text-ink-secondary hover:border-line-strong'
                 }`}
               >
-                <div>Adicionar novos itens</div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span>Adicionar novos itens</span>
+                  {applyMode === 'merge' ? (
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 rounded-full bg-brand revisa-pill-pop"
+                    />
+                  ) : null}
+                </div>
                 <div className="text-[11px] opacity-80 font-normal mt-0.5">
                   Mantém seu plano atual e adiciona o que for novo.
                 </div>
@@ -407,13 +531,21 @@ export function ManualPdfImportModal({
               <button
                 type="button"
                 onClick={() => setApplyMode('replace_preventive')}
-                className={`rounded-xl border p-2.5 text-left text-xs transition-colors cursor-pointer ${
+                className={`rounded-xl border p-2.5 text-left text-xs transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer ${
                   applyMode === 'replace_preventive'
-                    ? 'border-brand bg-brand-soft text-brand-soft-text font-semibold'
-                    : 'border-line bg-surface-subtle text-ink-secondary'
+                    ? 'border-brand bg-brand-soft text-brand-soft-text font-semibold shadow-xs'
+                    : 'border-line bg-surface-subtle text-ink-secondary hover:border-line-strong'
                 }`}
               >
-                <div>Substituir preventivas</div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span>Substituir preventivas</span>
+                  {applyMode === 'replace_preventive' ? (
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 rounded-full bg-brand revisa-pill-pop"
+                    />
+                  ) : null}
+                </div>
                 <div className="text-[11px] opacity-80 font-normal mt-0.5">
                   Troca revisões antigas e preserva Seguro/IPVA/CRLV/CNH.
                 </div>
@@ -421,19 +553,30 @@ export function ManualPdfImportModal({
             </div>
 
             <div className="divide-y divide-line rounded-xl border border-line bg-surface max-h-60 overflow-y-auto px-3">
-              {extracted.map((entry) => (
+              {extracted.map((entry, index) => (
                 <label
                   key={entry.id}
-                  className="py-2.5 flex items-start gap-2.5 cursor-pointer"
+                  style={
+                    { '--item-index': Math.min(index, 10) } as CSSProperties
+                  }
+                  className={`revisa-checklist-pop py-2.5 flex items-start gap-2.5 cursor-pointer transition-opacity duration-200 ${
+                    entry.selected ? '' : 'opacity-55'
+                  }`}
                 >
                   <input
                     type="checkbox"
                     checked={entry.selected}
                     onChange={() => toggleItem(entry.id)}
-                    className="mt-1 h-4 w-4 rounded border-line accent-[var(--brand-primary)]"
+                    className="mt-1 h-4 w-4 rounded border-line accent-[var(--brand-primary)] transition-transform duration-150 active:scale-90 cursor-pointer"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-semibold text-ink">
+                    <div
+                      className={`text-xs font-semibold transition-all duration-200 ${
+                        entry.selected
+                          ? 'text-ink'
+                          : 'line-through text-ink-muted'
+                      }`}
+                    >
                       {entry.item.title}
                     </div>
                     <div className="text-[11px] text-ink-secondary tabular-nums">

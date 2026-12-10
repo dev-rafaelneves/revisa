@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import {
@@ -465,5 +465,41 @@ describe('Passo 6 — Módulo de Revisões & Plano de Manutenção Interativo', 
         expect.objectContaining({ title: 'Troca de fluido CVT Honda HCF-2' }),
       ]),
     );
+  });
+
+  it('limpa busca em 1 toque e suporta Drag & Drop e remoção do PDF no modal de manual', async () => {
+    const user = userEvent.setup();
+    renderMaintenancePage();
+
+    const searchInput = screen.getByLabelText(/buscar revisão ou documento/i);
+    await user.type(searchInput, 'IPVA');
+    expect(screen.queryByText('Alinhamento e balanceamento')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /limpar busca/i }));
+    expect(searchInput).toHaveValue('');
+    expect(screen.getByText('Alinhamento e balanceamento')).toBeInTheDocument();
+
+    // Drag & Drop no modal de PDF do Manual
+    await user.click(
+      screen.getByRole('button', { name: /pdf do manual \(ia\)/i }),
+    );
+    const dialog = screen.getByRole('dialog');
+    const dropzone = within(dialog).getByTestId('manual-pdf-dropzone');
+    const pdfFile = new File(['%PDF-1.4 manual'], 'manual-drop.pdf', {
+      type: 'application/pdf',
+    });
+
+    fireEvent.dragOver(dropzone, { dataTransfer: { files: [pdfFile] } });
+    expect(
+      within(dialog).getByText(/solte o pdf do manual aqui/i),
+    ).toBeInTheDocument();
+
+    fireEvent.drop(dropzone, { dataTransfer: { files: [pdfFile] } });
+    expect(within(dialog).getByText('manual-drop.pdf')).toBeInTheDocument();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: /remover pdf selecionado/i }),
+    );
+    expect(within(dialog).queryByText('manual-drop.pdf')).not.toBeInTheDocument();
   });
 });

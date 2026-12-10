@@ -65,10 +65,24 @@ export function MaintenanceItemFormModal({
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isShaking, setIsShaking] = useState(false);
+
+  function triggerShake() {
+    setIsShaking(false);
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.requestAnimationFrame === 'function'
+    ) {
+      window.requestAnimationFrame(() => setIsShaking(true));
+    } else {
+      setIsShaking(true);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setIsShaking(false);
     if (editingItem) {
       setTitle(editingItem.title);
       setKind(editingItem.kind);
@@ -123,6 +137,7 @@ export function MaintenanceItemFormModal({
 
     if (!title.trim()) {
       setError('Informe o nome da revisão ou documento.');
+      triggerShake();
       return;
     }
 
@@ -144,6 +159,7 @@ export function MaintenanceItemFormModal({
       setError(
         'Defina pelo menos uma próxima quilometragem ou uma próxima data de vencimento.',
       );
+      triggerShake();
       return;
     }
 
@@ -184,6 +200,7 @@ export function MaintenanceItemFormModal({
       setError(
         err instanceof Error ? err.message : 'Erro ao salvar item de revisão.',
       );
+      triggerShake();
     } finally {
       setSaving(false);
     }
@@ -226,13 +243,14 @@ export function MaintenanceItemFormModal({
       <form
         id="maintenance-item-form"
         onSubmit={(e) => void handleSubmit(e)}
-        className="space-y-4"
+        onAnimationEnd={() => setIsShaking(false)}
+        className={`space-y-4 ${isShaking ? 'revisa-shake' : ''}`}
         noValidate
       >
         {error ? (
           <div
             role="alert"
-            className="rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2"
+            className="revisa-alert-reveal rounded-xl border border-[var(--status-overdue-border)] bg-[var(--status-overdue-bg)] p-3 text-xs font-medium text-[var(--status-overdue-text)] flex items-start gap-2"
           >
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{error}</span>
